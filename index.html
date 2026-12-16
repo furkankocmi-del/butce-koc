@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bütçe Yönetim KOÇ'u</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--tx:#17212b;--mut:#66727f;--line:#e2e7ec;--pri:#1f4e79;--gel:#15803d;--gid:#c2362b;--bir:#a86d00}
+:root[data-theme=dark]{--bg:#0f1419;--card:#19212a;--tx:#e8edf2;--mut:#97a3af;--line:#2a3541;--pri:#5b9bd5;--gel:#4ade80;--gid:#f87171;--bir:#fbbf24}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:16px 14px 90px}h1{font-size:20px;margin:4px 0 14px}h2{font-size:16px;margin:20px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.grid .card{margin:0}@media(min-width:700px){.grid{grid-template-columns:repeat(3,1fr)}}
+.mut{color:var(--mut);font-size:13px}.big{font-size:20px;font-weight:700}.gel{color:var(--gel)}.gid{color:var(--gid)}.bir{color:var(--bir)}
+input,select,button{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx)}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+button{cursor:pointer;background:var(--pri);color:#fff;border:0;font-weight:600}
+button.alt{background:transparent;color:var(--pri);border:1px solid var(--line)}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.row+.row{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.row button{width:auto;padding:5px 10px;font-size:13px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line)}
+nav button{background:none;color:var(--mut);font-size:12px;padding:14px 2px;border-radius:0}nav button.on{color:var(--pri)}
+.bar{height:8px;border-radius:4px;background:currentColor;margin:3px 0}
+#msg{position:fixed;top:10px;left:10px;right:10px;background:var(--tx);color:var(--bg);padding:12px;border-radius:10px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<div id="msg"></div><main id="app">Yükleniyor…</main><nav id="nav" hidden></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// >>> Supabase > Project Settings > API bölümünden alıp buraya yapıştırın
+const SUPABASE_URL = "https://afyqrcuaccqfwforzrws.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_DWYcNM6sMlSTuhqLE0J7Yg_fcs3eFeb";   // "service_role" anahtarını ASLA koymayın
+// <<<
+const ASSETS = {
+ "Altın":{ALTIN_GRAM:["Gram altın","gr"],ALTIN_CEYREK:["Çeyrek altın","adet"],ALTIN_YARIM:["Yarım altın","adet"],ALTIN_TAM:["Tam altın","adet"],ALTIN_CUMHURIYET:["Cumhuriyet altını","adet"],ALTIN_22:["22 ayar altın","gr"],ALTIN_24:["24 ayar altın","gr"]},
+ "Döviz":{USD:["Amerikan Doları","$"],EUR:["Euro","€"],GBP:["İngiliz Sterlini","£"],CHF:["İsviçre Frangı","CHF"]},
+ "Diğer":{TL_NAKIT:["TL nakit birikim","TL"],MEVDUAT:["Vadeli mevduat","TL"],FON:["Fon","adet"],HISSE:["Hisse senedi","adet"],BES:["BES","adet"],GAYRIMENKUL:["Gayrimenkul","adet"],DIGER:["Diğer yatırımlar","adet"]}};
+const ASSET = Object.assign({}, ...Object.values(ASSETS));
+const TYPES = {gelir:"Gelir",gider:"Gider",transfer:"Transfer",birikim_al:"Birikim alımı",birikim_sat:"Birikim satışı"};
+const TZ = "Europe/Istanbul";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tl = n => new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY"}).format(n || 0);
+const num = n => new Intl.NumberFormat("tr-TR",{maximumFractionDigits:6}).format(n);
+const day = d => new Date(d).toLocaleDateString("en-CA",{timeZone:TZ});        // YYYY-MM-DD
+const nowLocal = () => new Date().toLocaleString("sv-SE",{timeZone:TZ}).slice(0,16).replace(" ","T");
+const parseNum = s => { s=String(s).trim(); if(s.includes(",")) s=s.replace(/\./g,"").replace(",","."); else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,""); return Number(s); };
+
+// ---------- Saf hesaplamalar ----------
+function holdings(tx){ // ortalama maliyet yöntemi
+  const h={};
+  [...tx].filter(t=>!t.voided_at && t.asset_code)
+   .sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at) || (a.type==="birikim_sat")-(b.type==="birikim_sat"))
+   .forEach(t=>{ const a = h[t.asset_code] ||= {qty:0,cost:0,realized:0}; const q=+t.quantity, v=+t.amount_try;
+     if(t.type==="birikim_al"){a.qty+=q;a.cost+=v}
+     else{const c=a.cost*q/a.qty; a.qty-=q; a.cost-=c; a.realized+=v-c; if(a.qty<1e-9){a.qty=0;a.cost=0}}});
+  return h;
+}
+function totals(tx, from="0000", to="9999"){ // transfer ve birikim satışı gelir/gider sayılmaz
+  const r={gelir:0,gider:0,birikim:0};
+  tx.forEach(t=>{ const d=day(t.occurred_at); if(t.voided_at||d<from||d>to) return;
+    if(t.type==="gelir") r.gelir+=+t.amount_try;
+    if(t.type==="gider") r.gider+=+t.amount_try;
+    if(t.type==="birikim_al") r.birikim+=+t.amount_try;
+    if(t.type==="birikim_sat") r.birikim-=+t.amount_try; });
+  return r;
+}
+function range(key){
+  const [y,m,d]=day(new Date()).split("-").map(Number);
+  const iso=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);
+  const M=m-1, today=iso(y,M,d), wd=(new Date(today).getUTCDay()+6)%7;
+  return {bugun:[today,today], hafta:[iso(y,M,d-wd),iso(y,M,d-wd+6)], ay:[iso(y,M,1),iso(y,M+1,0)],
+    gecenay:[iso(y,M-1,1),iso(y,M,0)], son3:[iso(y,M-2,1),iso(y,M+1,0)], son6:[iso(y,M-5,1),iso(y,M+1,0)],
+    yil:[iso(y,0,1),iso(y,11,31)], gecenyil:[iso(y-1,0,1),iso(y-1,11,31)], tum:["0000","9999"]}[key];
+}
+
+// ---------- Veri ----------
+let db, user, S={}, page="ana", filter={p:"ay",from:"",to:""};
+const say = m => { const e=$("#msg"); e.textContent=m; e.style.display="block"; setTimeout(()=>e.style.display="none",4000); };
+const must = ({data,error}) => { if(error) throw error; return data; };
+async function all(table, order){ let out=[];
+  for(let i=0;;i+=1000){ const d=must(await db.from(table).select("*").eq("budget_id",S.budget.id).order(order,{ascending:false}).order("id").range(i,i+999)); out=out.concat(d); if(d.length<1000) return out; } }
+async function load(){
+  S.profile = must(await db.from("profiles").select("*").eq("id",user.id).single());
+  S.budgets = must(await db.from("budgets").select("*").order("created_at"));
+  if(!S.budgets.length) return onboarding();
+  let saved; try{saved=localStorage.getItem("butce")}catch{}
+  S.budget = S.budgets.find(b=>b.id===saved) || S.budgets[0];
+  [S.tx,S.cats,S.acc,S.prices] = await Promise.all([all("transactions","occurred_at"),all("categories","name"),all("account_balances","name"),all("asset_prices","priced_at")]);
+  render();
+}
+const run = async fn => { try{ await fn() }catch(e){ say(e.message || "Bir hata oluştu") } };
+const form = (id, fn) => { const f=$(id); f.onsubmit=e=>{ e.preventDefault(); const b=f.querySelector("button:not([type=button])"); b.disabled=true;
+  run(()=>fn(Object.fromEntries(new FormData(f)))).finally(()=>b.disabled=false); }; };
+
+// ---------- Giriş ----------
+function authScreen(){
+  $("#nav").hidden=true;
+  $("#app").innerHTML=`<h1>Bütçe Yönetim KOÇ'u</h1><form id="f" class="card">
+  <label>E-posta</label><input name="email" type="email" required>
+  <label>Şifre (en az 8 karakter)</label><input name="password" type="password" minlength="8" required>
+  <p><button>Giriş yap</button></p>
+  <details><summary>Hesabım yok</summary><label>Ad</label><input name="first_name"><label>Soyad</label><input name="last_name">
+  <p><button type="button" class="alt" id="up">Kayıt ol</button></p></details></form>`;
+  form("#f", async v=>must(await db.auth.signInWithPassword({email:v.email,password:v.password})));
+  $("#up").onclick=()=>run(async()=>{ const f=$("#f"); if(!f.reportValidity()) return; const v=Object.fromEntries(new FormData(f));
+    const d=must(await db.auth.signUp({email:v.email,password:v.password,options:{data:{first_name:v.first_name,last_name:v.last_name}}}));
+    if(!d.session) say("E-postanıza gelen onay bağlantısına tıklayıp giriş yapın."); });
+}
+function onboarding(){
+  $("#nav").hidden=true;
+  $("#app").innerHTML=`<h1>Kullanım amacınız nedir?</h1><form id="f" class="card">
+  <label>Kullanım modu</label><select name="mode"><option value="aile">Aile / Kişisel Bütçe</option><option value="sirket">Şirket / İşletme Bütçesi</option></select>
+  <label>Bütçe adı</label><input name="name" required><p><button>Başla</button></p></form>`;
+  form("#f", async v=>{ must(await db.rpc("create_budget",{p_name:v.name,p_mode:v.mode})); await load(); });
+}
+
+// ---------- Ekranlar ----------
+const opts = (list, sel) => list.map(([v,l])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(l)}</option>`).join("");
+const accOpts = (card=true) => opts(S.acc.filter(a=>card||a.type!=="kredi_karti").map(a=>[a.id,`${a.name} (${tl(a.balance)})`]));
+const catName = id => S.cats.find(c=>c.id===id)?.name || "";
+const stat = (t,v,c="") => `<div class="card"><div class="mut">${t}</div><div class="big ${c}">${v}</div></div>`;
+function txList(list){ return list.length ? `<div class="card">`+list.map(t=>{
+  const label = t.asset_code ? `${num(t.quantity)} ${ASSET[t.asset_code][1]} ${ASSET[t.asset_code][0]}` : catName(t.category_id)||TYPES[t.type];
+  const cls = t.type==="gelir"?"gel":t.type==="gider"?"gid":t.asset_code?"bir":"";
+  return `<div class="row" style="${t.voided_at?"opacity:.45;text-decoration:line-through":""}"><div><b>${esc(label)}</b><div class="mut">${TYPES[t.type]} · ${new Date(t.occurred_at).toLocaleString("tr-TR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})} ${esc(t.description)}</div></div>
+  <div style="text-align:right"><div class="${cls}">${tl(t.amount_try)}</div>${t.voided_at?"":`<button class="alt" data-void="${t.id}">İptal</button>`}</div></div>`}).join("")+`</div>` : `<div class="card mut">Henüz kayıt yok.</div>`; }
+
+function txForm(type){
+  const asset = type.startsWith("birikim"), kind = type, key=crypto.randomUUID();
+  const html = `<form class="card" id="f-${type}">
+  ${asset?`<label>Yatırım türü</label><select name="asset_code">${Object.entries(ASSETS).map(([g,o])=>`<optgroup label="${g}">${opts(Object.entries(o).map(([k,v])=>[k,v[0]]))}</optgroup>`).join("")}</select>
+   <label>Miktar</label><input name="quantity" inputmode="decimal" required>`:""}
+  ${type==="gelir"||type==="gider"?`<label>Kategori</label><select name="category_id" required>${opts(S.cats.filter(c=>c.kind===kind&&!c.archived).map(c=>[c.id,c.group_name?`${c.group_name} › ${c.name}`:c.name]))}</select>
+   <label>Para birimi</label><select name="currency">${opts([["TRY","TL ₺"],["USD","Dolar $"],["EUR","Euro €"],["GBP","Sterlin £"]])}</select>`:""}
+  <label>${asset?(type==="birikim_al"?"Ödenen TL":"Alınan TL"):"Tutar"}</label><input name="amount" inputmode="decimal" required>
+  ${type==="gelir"||type==="gider"?`<label>Döviz seçtiyseniz kur (1 birim = kaç TL)</label><input name="rate" inputmode="decimal">`:""}
+  <label>${type==="transfer"?"Nereden":"Hesap"}</label><select name="account_id">${accOpts(type==="gider")}</select>
+  ${type==="transfer"?`<label>Nereye (kredi kartı borcu ödemek için kartı seçin)</label><select name="to_account_id">${accOpts()}</select>`:""}
+  ${type==="gider"?`<label>Ödeme yöntemi</label><select name="payment_method">${opts(["Nakit","Banka kartı","Kredi kartı","Havale/EFT"].map(x=>[x,x]))}</select>`:""}
+  <label>Tarih ve saat (Türkiye)</label><input name="at" type="datetime-local" value="${nowLocal()}" required>
+  <label>Açıklama</label><input name="description"><p><button>Kaydet</button></p></form>`;
+  const bind = () => form(`#f-${type}`, async v=>{
+    const cur=v.currency||"TRY", amt=parseNum(v.amount), rate=cur==="TRY"?1:parseNum(v.rate), q=asset?parseNum(v.quantity):null;
+    if(!(amt>0) || !(rate>0) || (asset&&!(q>0))) throw new Error("Tutar, miktar ve kur sıfırdan büyük olmalı.");
+    if(type==="transfer" && v.account_id===v.to_account_id) throw new Error("İki farklı hesap seçin.");
+    const {error}=await db.from("transactions").insert({budget_id:S.budget.id,client_key:key,type,account_id:v.account_id,
+      to_account_id:v.to_account_id||null,category_id:v.category_id||null,asset_code:v.asset_code||null,quantity:q,
+      amount_try:Math.round(amt*rate*100)/100,currency:cur,original_amount:cur==="TRY"?null:amt,payment_method:v.payment_method||null,
+      description:v.description,occurred_at:new Date(v.at+":00+03:00").toISOString()});
+    if(error && error.code!=="23505") throw error;
+    say("Kaydedildi"); await load(); });
+  return {html,bind};
+}
+
+const PAGES = {
+ ana(){
+  const all=totals(S.tx), m=totals(S.tx,...range("ay")), p=totals(S.tx,...range("gecenay"));
+  const avail=S.acc.filter(a=>a.type!=="kredi_karti").reduce((s,a)=>s+ +a.balance,0);
+  const debt=S.acc.filter(a=>a.type==="kredi_karti").reduce((s,a)=>s- +a.balance,0);
+  const saved=Object.values(holdings(S.tx)).reduce((s,h)=>s+h.cost,0);
+  const diff=(a,b)=>b?` <span class="mut">${a>=b?"▲":"▼"} %${num(Math.round(Math.abs(a-b)/Math.abs(b)*100))}</span>`:"";
+  const [y,mo]=day(new Date()).split("-").map(Number);
+  const months=[...Array(6)].map((_,i)=>{const d=new Date(Date.UTC(y,mo-6+i,1)), k=d.toISOString().slice(0,7);
+    return {n:d.toLocaleDateString("tr-TR",{month:"long",timeZone:"UTC"}),...totals(S.tx,k+"-01",k+"-31")}});
+  const max=Math.max(1,...months.flatMap(x=>[x.gelir,x.gider]));
+  const t=txForm("transfer");
+  return {html:`<h1>${esc(S.budget.name)}</h1>
+  <div class="card"><div class="mut">Kullanılabilir bakiye</div><div class="big">${tl(avail)}</div><div class="mut">Kredi kartı borcu: ${tl(debt)}</div></div>
+  <h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
+  <h2>Toplam</h2><div class="grid">${stat("Gelir",tl(all.gelir),"gel")}${stat("Gider",tl(all.gider),"gid")}${stat("Birikim (maliyet)",tl(saved),"bir")}</div>
+  <h2>Son 6 ay</h2><div class="card">${months.map(x=>`<div class="mut">${x.n}: <span class="gel">${tl(x.gelir)}</span> / <span class="gid">${tl(x.gider)}</span></div>
+   <div class="bar gel" style="width:${x.gelir/max*100}%"></div><div class="bar gid" style="width:${x.gider/max*100}%"></div>`).join("")}</div>
+  <details><summary>Hesaplar arası transfer / kart borcu ödeme</summary>${t.html}</details>`, bind:t.bind};
+ },
+ gelir(){ return entry("gelir","Gelirler"); },
+ gider(){ return entry("gider","Giderler"); },
+ birikim(){
+  const h=holdings(S.tx), a=txForm("birikim_al"), s=txForm("birikim_sat");
+  const rows=Object.entries(h).filter(([,x])=>x.qty>0||x.realized).map(([k,x])=>{
+    const price=S.prices.find(p=>p.asset_code===k)?.price_try, val=price?price*x.qty:null;
+    return `<div class="card"><div class="row"><b>${ASSET[k][0]}</b><span class="big bir">${num(x.qty)} ${ASSET[k][1]}</span></div>
+    <div class="mut">Alış maliyeti: ${tl(x.cost)}${val!=null?`<br>Güncel değer: ${tl(val)} · Kâr/zarar: <span class="${val>=x.cost?"gel":"gid"}">${tl(val-x.cost)}</span>`:""}${x.realized?`<br>Satışlardan kâr/zarar: ${tl(x.realized)}`:""}</div>
+    <form class="row" data-price="${k}"><input name="price" inputmode="decimal" placeholder="Güncel birim fiyat (TL)" required><button>Güncelle</button></form></div>`}).join("");
+  return {html:`<h1>Birikimler</h1>${rows||'<div class="card mut">Henüz birikim yok.</div>'}
+   <details><summary>Birikim al</summary>${a.html}</details><details><summary>Sat / bozdur</summary>${s.html}</details>`,
+   bind(){ a.bind(); s.bind(); document.querySelectorAll("[data-price]").forEach(f=>f.onsubmit=e=>{e.preventDefault(); run(async()=>{
+     must(await db.from("asset_prices").insert({budget_id:S.budget.id,asset_code:f.dataset.price,price_try:parseNum(f.price.value)})); await load(); })}); }};
+ },
+ gecmis(){
+  const [from,to]=filter.p==="ozel"?[filter.from||"0000",filter.to||"9999"]:range(filter.p);
+  const list=S.tx.filter(t=>{const d=day(t.occurred_at);return d>=from&&d<=to});
+  const sum=totals(list), by=type=>{const o={}; list.filter(t=>t.type===type&&!t.voided_at).forEach(t=>o[catName(t.category_id)]=(o[catName(t.category_id)]||0)+ +t.amount_try);
+    const e=Object.entries(o).sort((a,b)=>b[1]-a[1]); return e.length?`<h2>${TYPES[type]} kategorileri</h2><div class="card">${e.map(([n,v])=>`<div class="mut">${esc(n)}: ${tl(v)}</div><div class="bar ${type==="gelir"?"gel":"gid"}" style="width:${v/e[0][1]*100}%"></div>`).join("")}</div>`:""};
+  return {html:`<h1>Geçmiş ve raporlar</h1><select id="p">${opts([["bugun","Bugün"],["hafta","Bu hafta"],["ay","Bu ay"],["gecenay","Geçen ay"],["son3","Son 3 ay"],["son6","Son 6 ay"],["yil","Bu yıl"],["gecenyil","Geçen yıl"],["tum","Tümü"],["ozel","Özel tarih aralığı"]],filter.p)}</select>
+   ${filter.p==="ozel"?`<label>Başlangıç</label><input type="date" id="from" value="${filter.from}"><label>Bitiş</label><input type="date" id="to" value="${filter.to}">`:""}
+   <p class="mut">Gelir <span class="gel">${tl(sum.gelir)}</span> · Gider <span class="gid">${tl(sum.gider)}</span> · Net birikim <span class="bir">${tl(sum.birikim)}</span></p>
+   ${by("gider")}${by("gelir")}<h2>İşlemler</h2>${txList(list)}`,
+   bind(){ for(const id of ["p","from","to"]){const e=$("#"+id); if(e) e.onchange=()=>{filter[id]=e.value; render()}} }};
+ },
+ profil(){
+  return {html:`<h1>Profil / Ayarlar</h1>
+  <form id="pf" class="card"><label>Ad</label><input name="first_name" value="${esc(S.profile.first_name)}"><label>Soyad</label><input name="last_name" value="${esc(S.profile.last_name)}"><div class="mut">${esc(user.email)}</div><p><button>Kaydet</button></p></form>
+  <h2>Bütçe</h2><div class="card"><select id="bsel">${opts(S.budgets.map(b=>[b.id,b.name]),S.budget.id)}</select>
+   <label>Kullanım modu</label><select id="mode">${opts([["aile","Aile / Kişisel"],["sirket","Şirket / İşletme"]],S.budget.mode)}</select>
+   <p><button class="alt" id="newb">Yeni bütçe oluştur</button></p></div>
+  <h2>Hesap açılış bakiyeleri</h2><form id="op" class="card"><select name="id">${accOpts()}</select><label>Açılış bakiyesi (kart borcu için eksi yazın)</label><input name="v" inputmode="decimal" required><p><button>Kaydet</button></p></form>
+  <h2>Kategoriler</h2><form id="cf" class="card"><select name="kind">${opts([["gider","Gider"],["gelir","Gelir"]])}</select><label>Yeni kategori</label><input name="name" required><p><button>Ekle</button></p></form>
+  <details><summary>Kategorileri düzenle</summary><div class="card">${S.cats.filter(c=>!c.archived).map(c=>`<div class="row"><span>${esc(c.name)} <span class="mut">${c.kind}</span></span><span><button class="alt" data-ren="${c.id}">Ad değiştir</button> <button class="alt" data-del="${c.id}">Sil</button></span></div>`).join("")}</div></details>
+  <p><button class="alt" id="theme">Açık / koyu tema</button></p><p><button class="alt" id="out">Çıkış yap</button></p>`,
+  bind(){
+   form("#pf", async v=>{must(await db.from("profiles").update(v).eq("id",user.id)); say("Kaydedildi"); await load()});
+   form("#op", async v=>{const n=parseNum(v.v); if(!Number.isFinite(n)) throw new Error("Geçerli bir tutar yazın."); must(await db.from("accounts").update({opening_balance:n}).eq("id",v.id)); say("Kaydedildi"); await load()});
+   form("#cf", async v=>{must(await db.from("categories").insert({...v,budget_id:S.budget.id})); await load()});
+   const cat=async(id,patch)=>{must(await db.from("categories").update(patch).eq("id",id)); await load()};
+   document.querySelectorAll("[data-ren]").forEach(b=>b.onclick=()=>{const n=prompt("Yeni ad",catName(b.dataset.ren)); if(n?.trim()) run(()=>cat(b.dataset.ren,{name:n.trim()}))});
+   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(confirm("Kategori silinsin mi? Eski kayıtlar korunur.")) run(()=>cat(b.dataset.del,{archived:true}))});
+   const pick=id=>{try{localStorage.setItem("butce",id)}catch{}};
+   $("#bsel").onchange=e=>{pick(e.target.value); run(load)};
+   $("#mode").onchange=e=>run(async()=>{must(await db.from("budgets").update({mode:e.target.value}).eq("id",S.budget.id)); await load()});
+   $("#newb").onclick=onboarding;
+   $("#theme").onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
+   $("#out").onclick=()=>db.auth.signOut();
+  }};
+ }
+};
+function entry(type,title){ const f=txForm(type); return {html:`<h1>${title}</h1>${f.html}<h2>Son kayıtlar</h2>${txList(S.tx.filter(t=>t.type===type).slice(0,30))}`,bind:f.bind}; }
+
+function render(){
+  const {html,bind}=PAGES[page](); $("#app").innerHTML=html; bind();
+  document.querySelectorAll("[data-void]").forEach(b=>b.onclick=()=>{ if(confirm("İşlem iptal edilsin mi? Kayıt geçmişte kalır.")) run(async()=>{must(await db.rpc("void_transaction",{tx:b.dataset.void})); await load()}) });
+  $("#nav").hidden=false;
+  $("#nav").innerHTML=[["ana","Ana Sayfa"],["gelir","Gelir"],["gider","Gider"],["birikim","Birikim"],["gecmis","Geçmiş"],["profil","Profil"]].map(([k,l])=>`<button class="${k===page?"on":""}" data-page="${k}">${l}</button>`).join("");
+  document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{page=b.dataset.page; render(); scrollTo(0,0)});
+}
+function setTheme(t){ document.documentElement.dataset.theme=t; try{localStorage.setItem("tema",t)}catch{} }
+let saved; try{saved=localStorage.getItem("tema")}catch{}
+setTheme(saved || (matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+
+if(SUPABASE_URL.startsWith("BURAYA")) $("#app").innerHTML="<h1>Bütçe Yönetim KOÇ'u</h1><div class='card'>Kurulum gerekli: index.html içine Supabase URL ve anon key yazın.</div>";
+else {
+  db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  let uid;
+  db.auth.onAuthStateChange((_,session)=>setTimeout(()=>{ user=session?.user;
+    if(!user){uid=null;S={};page="ana";return authScreen()}
+    if(user.id!==uid){uid=user.id; run(load)} },0));
+}
+</script>
+</body>
+</html>
