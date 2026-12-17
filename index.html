@@ -38,6 +38,10 @@ nav button span{display:block;font-size:20px;line-height:1.2}nav button{font-siz
 .legend{display:flex;gap:16px;justify-content:center;font-size:13px;margin-top:10px}
 .donut{width:180px;height:180px}.donut:after{inset:30px}.donut b{position:absolute;inset:30px;z-index:1;display:flex;align-items:center;justify-content:center;font-size:15px}
 .bar{height:10px;border-radius:8px;opacity:.8}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 2px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
+.col{cursor:pointer;border-radius:10px}.col.on{background:var(--line)}.pair i{width:30%}#mdet{text-align:center;font-size:13px;margin-top:8px}
+.donut{cursor:pointer}details.slice{border-top:1px solid var(--line);padding:8px 0}details.slice summary{cursor:pointer}
+.ring{width:96px;height:96px;border-radius:50%;flex:none;display:grid;place-items:center}.ring b{width:72px;height:72px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:18px}
+svg.line{width:100%;max-width:520px;height:auto;display:block;margin:auto}svg.line text{fill:var(--mut);font-size:11px}
 </style>
 </head>
 <body>
@@ -197,19 +201,44 @@ function goalCard(g, edit){
   const cur = g.source==="elle" ? +g.saved : g.source==="toplam" ? Object.values(h).reduce((s,x)=>s+x.cost,0) : (h[g.source]?.qty||0);
   const fmt = v => ASSET[g.source] ? `${num(v)} ${ASSET[g.source][1]}` : tl(v);
   const pct = Math.min(100, Math.floor(cur/g.target*100));
-  return `<div class="card"><div class="row"><b>${esc(g.name)}</b><b class="bir">%${pct}</b></div><div class="track"><i style="width:${pct}%"></i></div>
-  <div class="mut">${fmt(cur)} / ${fmt(+g.target)} · ${cur>=g.target?"Hedefe ulaşıldı 🎉":"Kalan "+fmt(g.target-cur)}</div>
+  return `<div class="card"><div style="display:flex;gap:14px;align-items:center"><div class="ring" style="background:conic-gradient(var(--bir) ${pct}%,var(--line) 0)"><b>%${pct}</b></div>
+  <div><b>${esc(g.name)}</b><div class="mut">${fmt(cur)} / ${fmt(+g.target)}<br>${cur>=g.target?"Hedefe ulaşıldı 🎉":"Kalan "+fmt(g.target-cur)}</div></div></div>
   ${edit&&g.source==="elle"?`<form class="row" data-add="${g.id}"><input name="v" inputmode="decimal" placeholder="Ayrılan tutar (TL)" required><button>Ekle</button></form>`:""}
   ${edit?`<div class="row"><span></span><button class="alt" data-gdel="${g.id}">Hedefi sil</button></div>`:""}</div>`;
 }
-function donut(){
+const COLORS=["#c9775f","#e0a46f","#d9bd6a","#8fb08f","#86a8b5","#b09bb8"];
+function pie(title, items){ // items: [ad, tutar, ayrıntı]
+  let e=items.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]); if(!e.length) return "";
+  if(e.length>6) e=[...e.slice(0,5),["Diğerleri",e.slice(5).reduce((s,x)=>s+x[1],0),e.slice(5).map(x=>`<div class="mut">${esc(x[0])}: ${tl(x[1])}</div>`).join("")]];
+  const sum=e.reduce((s,x)=>s+x[1],0); let a=0;
+  const ends=[], parts=e.map(([,v],i)=>{const st=a; a+=v/sum*100; ends.push(a); return `${COLORS[i]} ${st}% ${a}%`}).join(",");
+  return `<h2>${title}</h2><div class="card"><div class="donut" data-ends="${ends.join(",")}" style="background:conic-gradient(${parts})"><b>${tl(sum)}</b></div>${e.map(([n,v,d],i)=>`<details class="slice"><summary><i class="dot" style="background:${COLORS[i]}"></i>${esc(n)} · %${Math.round(v/sum*100)} · ${tl(v)}</summary>${d}</details>`).join("")}</div>`;
+}
+function monthExpenses(){
   const [from,to]=range("ay"), o={};
-  S.tx.filter(t=>{const d=day(t.occurred_at); return t.type==="gider"&&!t.voided_at&&d>=from&&d<=to}).forEach(t=>o[catName(t.category_id)]=(o[catName(t.category_id)]||0)+ +t.amount_try);
-  let e=Object.entries(o).sort((a,b)=>b[1]-a[1]); if(!e.length) return "";
-  if(e.length>6) e=[...e.slice(0,5),["Diğer kategoriler",e.slice(5).reduce((s,x)=>s+x[1],0)]];
-  const col=["#c9775f","#e0a46f","#d9bd6a","#8fb08f","#86a8b5","#b09bb8"], sum=e.reduce((s,x)=>s+x[1],0); let a=0;
-  const parts=e.map(([,v],i)=>`${col[i]} ${a}% ${a+=v/sum*100}%`).join(",");
-  return `<h2>Bu ay nereye gitti?</h2><div class="card"><div class="donut" style="background:conic-gradient(${parts})"><b>${tl(sum)}</b></div>${e.map(([n,v],i)=>`<div class="row"><span><i class="dot" style="background:${col[i]}"></i>${esc(n)}</span><span>${tl(v)}</span></div>`).join("")}</div>`;
+  S.tx.filter(t=>{const d=day(t.occurred_at); return t.type==="gider"&&!t.voided_at&&d>=from&&d<=to}).forEach(t=>(o[catName(t.category_id)]||=[]).push(t));
+  return Object.entries(o).map(([n,l])=>[n,l.reduce((s,t)=>s+ +t.amount_try,0),l]);
+}
+function donut(){
+  return pie("Bu ay nereye gitti?", monthExpenses().map(([n,v,l])=>[n,v,l.map(t=>`<div class="mut">${day(t.occurred_at).split("-").reverse().join(".")} · ${tl(t.amount_try)} ${esc(t.description)}</div>`).join("")]));
+}
+function summary(){
+  const top=monthExpenses().sort((a,b)=>b[1]-a[1])[0]; if(!top) return "";
+  const m=totals(S.tx,...range("ay"));
+  return `<div class="card">💡 Bu ay en çok <b>${esc(top[0])}</b> için harcama yaptın: ${tl(top[1])}.${m.gelir?` Gelirinden birikime ayırdığın pay: %${Math.max(0,Math.round(m.birikim/m.gelir*100))}.`:""}</div>`;
+}
+function assetPie(){
+  return pie("Birikim dağılımı", Object.entries(holdings(S.tx)).map(([k,x])=>{const p=S.prices.find(z=>z.asset_code===k)?.price_try;
+    return [ASSET[k][0], p?p*x.qty:x.cost, `<div class="mut">${num(x.qty)} ${ASSET[k][1]} · ${p?"güncel değer":"alış maliyeti"}</div>`]}));
+}
+function balanceLine(months){ // ay sonu nakit + banka
+  const ids=new Set(S.acc.filter(a=>a.type!=="kredi_karti").map(a=>a.id)), now=S.acc.filter(a=>ids.has(a.id)).reduce((s,a)=>s+ +a.balance,0);
+  const effect=t=>(ids.has(t.account_id)?(["gelir","birikim_sat"].includes(t.type)?1:-1)*t.amount_try:0)+(ids.has(t.to_account_id)?+t.amount_try:0);
+  const v=months.map(m=>now-S.tx.filter(t=>!t.voided_at&&day(t.occurred_at).slice(0,7)>m.k).reduce((s,t)=>s+effect(t),0));
+  const lo=Math.min(0,...v), hi=Math.max(1,...v), X=i=>30+i*56, Y=n=>110-(n-lo)/(hi-lo)*90;
+  return `<h2>Bakiyen nasıl değişti?</h2><div class="card"><svg class="line" viewBox="0 0 340 132"><polyline fill="none" stroke="var(--pri)" stroke-width="3" points="${v.map((n,i)=>X(i)+","+Y(n)).join(" ")}"/>
+  ${v.map((n,i)=>`<circle cx="${X(i)}" cy="${Y(n)}" r="4" fill="var(--pri)"/><text x="${X(i)}" y="128" text-anchor="middle">${months[i].n.slice(0,3)}</text>`).join("")}</svg>
+  <div class="mut">Ay sonu nakit ve banka toplamı. Bu ay: ${tl(v[5])}</div></div>`;
 }
 
 function dueList(){
@@ -270,18 +299,19 @@ const PAGES = {
   const diff=(a,b)=>b?` <span class="mut">${a>=b?"▲":"▼"} %${num(Math.round(Math.abs(a-b)/Math.abs(b)*100))}</span>`:"";
   const [y,mo]=day(new Date()).split("-").map(Number);
   const months=[...Array(6)].map((_,i)=>{const d=new Date(Date.UTC(y,mo-6+i,1)), k=d.toISOString().slice(0,7);
-    return {n:d.toLocaleDateString("tr-TR",{month:"long",timeZone:"UTC"}),...totals(S.tx,k+"-01",k+"-31")}});
-  const max=Math.max(1,...months.flatMap(x=>[x.gelir,x.gider]));
+    return {k,n:d.toLocaleDateString("tr-TR",{month:"long",timeZone:"UTC"}),...totals(S.tx,k+"-01",k+"-31")}});
+  const max=Math.max(1,...months.flatMap(x=>[x.gelir,x.gider,x.birikim]));
   const t=txForm("transfer");
   return {html:`<h1>Bütçe Yönetim KOÇ'u</h1><div class="mut" style="margin:-10px 0 12px">${esc(S.budget.name)}</div>
   <div class="card hero"><div class="mut">Kullanılabilir bakiye</div><div class="big">${tl(avail)}</div><div class="mut">Kredi kartı borcu: ${tl(debt)}</div></div>
-  ${dueList()}<h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
+  ${dueList()}${summary()}<h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
   ${S.goals?.length?`<h2>Hedeflerim</h2>${S.goals.slice(0,3).map(g=>goalCard(g,false)).join("")}`:""}
   ${donut()}
   <h2>Toplam</h2><div class="grid">${stat("Gelir",tl(all.gelir),"gel")}${stat("Gider",tl(all.gider),"gid")}${stat("Birikim (maliyet)",tl(saved),"bir")}</div>
-  <h2>Son 6 ay</h2><div class="card"><div class="cols">${months.map(x=>`<div class="col"><div class="pair"><i class="gel" style="height:${x.gelir/max*100}%" title="${tl(x.gelir)}"></i><i class="gid" style="height:${x.gider/max*100}%" title="${tl(x.gider)}"></i></div><div class="mut">${x.n.slice(0,3)}</div></div>`).join("")}</div>
-  <div class="legend"><span class="gel">● Gelir</span><span class="gid">● Gider</span></div>
-  <details><summary class="mut">Tutarları göster</summary><table><tr><th>Ay</th><th>Gelir</th><th>Gider</th></tr>${months.map(x=>`<tr><td>${x.n}</td><td>${tl(x.gelir)}</td><td>${tl(x.gider)}</td></tr>`).join("")}</table></details></div>
+  <h2>Son 6 ay</h2><div class="card"><div class="cols">${months.map((x,i)=>`<div class="col${i===5?" on":""}" data-m="${esc(x.n)}: <span class=gel>Gelir ${tl(x.gelir)}</span> · <span class=gid>Gider ${tl(x.gider)}</span> · <span class=bir>Birikim ${tl(x.birikim)}</span>"><div class="pair"><i class="gel" style="height:${x.gelir/max*100}%" title="${tl(x.gelir)}"></i><i class="gid" style="height:${x.gider/max*100}%" title="${tl(x.gider)}"></i><i class="bir" style="height:${Math.max(0,x.birikim)/max*100}%"></i></div><div class="mut">${x.n.slice(0,3)}</div></div>`).join("")}</div>
+  <div class="legend"><span class="gel">● Gelir</span><span class="gid">● Gider</span><span class="bir">● Birikim</span></div><div id="mdet" class="mut">Ayrıntı için bir aya dokun.</div>
+</div>
+  ${balanceLine(months)}
   <details><summary>Hesaplar arası transfer / kart borcu ödeme</summary>${t.html}</details>`, bind:t.bind};
  },
  gelir(){ return entry("gelir","Gelirler"); },
@@ -293,7 +323,7 @@ const PAGES = {
     return `<div class="card"><div class="row"><b>${ASSET[k][0]}</b><span class="big bir">${num(x.qty)} ${ASSET[k][1]}</span></div>
     <div class="mut">Alış maliyeti: ${tl(x.cost)}${val!=null?`<br>Güncel değer: ${tl(val)} · Kâr/zarar: <span class="${val>=x.cost?"gel":"gid"}">${tl(val-x.cost)}</span>`:""}${x.realized?`<br>Satışlardan kâr/zarar: ${tl(x.realized)}`:""}</div>
     <form class="row" data-price="${k}"><input name="price" inputmode="decimal" placeholder="Güncel birim fiyat (TL)" required><button>Güncelle</button></form></div>`}).join("");
-  return {html:`<h1>Birikimler</h1>${rows||'<div class="card mut">Henüz birikim yok.</div>'}
+  return {html:`<h1>Birikimler</h1>${assetPie()}${rows||'<div class="card mut">Henüz birikim yok.</div>'}
    <details><summary>Birikim al</summary>${a.html}</details><details><summary>Sat / bozdur</summary>${s.html}</details>`,
    bind(){ a.bind(); s.bind(); document.querySelectorAll("[data-price]").forEach(f=>f.onsubmit=e=>{e.preventDefault(); run(async()=>{
      must(await db.from("asset_prices").insert({budget_id:S.budget.id,asset_code:f.dataset.price,price_try:parseNum(f.price.value)})); await load(); })}); }};
@@ -340,6 +370,10 @@ function entry(type,title){ const f=txForm(type); return {html:`<h1>${title}</h1
 function render(){
   const {html,bind}=PAGES[page](); $("#app").innerHTML=html; bind();
   document.querySelectorAll("[data-void]").forEach(b=>b.onclick=()=>{ if(confirm("İşlem iptal edilsin mi? Kayıt geçmişte kalır.")) run(async()=>{must(await db.rpc("void_transaction",{tx:b.dataset.void})); await load()}) });
+  document.querySelectorAll(".col").forEach(c=>c.onclick=()=>{document.querySelectorAll(".col").forEach(x=>x.classList.toggle("on",x===c)); $("#mdet").innerHTML=c.dataset.m});
+  document.querySelectorAll(".donut").forEach(d=>d.onclick=e=>{const b=d.getBoundingClientRect(), x=e.clientX-b.left-b.width/2, y=e.clientY-b.top-b.height/2;
+    const p=(Math.atan2(x,-y)/(2*Math.PI)*100+100)%100, i=d.dataset.ends.split(",").findIndex(v=>p<=+v), el=d.parentElement.querySelectorAll("details")[i];
+    if(el){el.open=true; el.scrollIntoView({block:"center",behavior:"smooth"})}});
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{editing=S.tx.find(t=>t.id===b.dataset.edit); page="duzenle"; render(); scrollTo(0,0)});
   document.querySelectorAll("[data-doc]").forEach(b=>b.onclick=()=>{const w=window.open(); run(async()=>{const u=await signed(b.dataset.doc); if(w) w.location=u; else location.href=u})});
   document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=()=>{b.disabled=true; run(async()=>{must(await db.rpc("pay_recurring",{rid:b.dataset.pay,due:b.dataset.due})); say("Gider kaydedildi"); await load()})});
