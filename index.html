@@ -51,6 +51,11 @@ main{max-width:1100px}.dash{display:grid;gap:0 14px}@media(min-width:800px){.das
 .cmp{margin:10px 0}.cmp .bar{margin:4px 0}
 #party{position:fixed;inset:0;z-index:10;background:#0007;display:grid;place-items:center;padding:20px}#party .card{max-width:420px;text-align:center;padding:24px}#party .e{font-size:54px}
 @media(prefers-reduced-motion:no-preference){#party .card{animation:pop .5s ease-out}}
+:root:not([data-theme=dark]){--bg:#f8f3e6;--card:#fffdf7;--pri:#3f7a55;--gel:#2a8a56;--gid:#cd5f3e;--bir:#a8740f}
+:root:not([data-theme=dark]) body{background:radial-gradient(circle at 0 0,#cfe6c8,transparent 45%),radial-gradient(circle at 100% 35%,#f6e2b8,transparent 45%),radial-gradient(circle at 10% 90%,#d6ead9,transparent 45%),#f8f3e6;background-attachment:fixed;min-height:100vh}
+.hero{background:linear-gradient(135deg,#2f7d55,#6fa866)!important}
+.pair i.gel{background:linear-gradient(#55bd84,#2a8a56)}.pair i.gid,.days i{background:linear-gradient(#ee9474,#cd5f3e)}.days i.zero{background:var(--line)}.pair i.bir{background:linear-gradient(#f0bd48,#c58a14)}
+.grid .card.gel{background:#2a8a56}.grid .card.gid{background:#c65a3a}.grid .card.bir{background:#a8740f}.grid .card,.grid .card *{color:#fff!important}
 </style>
 </head>
 <body>
@@ -219,7 +224,7 @@ function goalCard(g, edit){
   ${edit&&g.source==="elle"?`<form class="row" data-add="${g.id}"><input name="v" inputmode="decimal" placeholder="Ayrılan tutar (TL)" required><button>Ekle</button></form>`:""}
   ${edit?`<div class="row"><span></span><button class="alt" data-gdel="${g.id}">Hedefi sil</button></div>`:""}</div>`;
 }
-const COLORS=["#c9775f","#e0a46f","#d9bd6a","#8fb08f","#86a8b5","#b09bb8"];
+const COLORS=["#e2704f","#f2a65a","#e8c547","#5fae72","#4f9da6","#a57bb5"];
 function pie(title, items){ // items: [ad, tutar, ayrıntı]
   let e=items.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]); if(!e.length) return "";
   if(e.length>6) e=[...e.slice(0,5),["Diğerleri",e.slice(5).reduce((s,x)=>s+x[1],0),e.slice(5).map(x=>`<div class="mut">${esc(x[0])}: ${tl(x[1])}</div>`).join("")]];
