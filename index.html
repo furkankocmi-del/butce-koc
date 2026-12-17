@@ -66,6 +66,10 @@ main{max-width:1100px}.dash{display:grid;gap:0 14px}@media(min-width:800px){.das
 const SUPABASE_URL = "https://afyqrcuaccqfwforzrws.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_DWYcNM6sMlSTuhqLE0J7Yg_fcs3eFeb";   // "service_role" anahtarını ASLA koymayın
 // <<<
+// >>> Gizlilik metninde görünecek bilgiler
+const SORUMLU_AD = "[Ad Soyad]";
+const ILETISIM = "[iletişim e-postası]";
+// <<<
 const ASSETS = {
  "Altın":{ALTIN_GRAM:["Gram altın","gr"],ALTIN_CEYREK:["Çeyrek altın","adet"],ALTIN_YARIM:["Yarım altın","adet"],ALTIN_TAM:["Tam altın","adet"],ALTIN_CUMHURIYET:["Cumhuriyet altını","adet"],ALTIN_22:["22 ayar altın","gr"],ALTIN_24:["24 ayar altın","gr"]},
  "Döviz":{USD:["Amerikan Doları","$"],EUR:["Euro","€"],GBP:["İngiliz Sterlini","£"],CHF:["İsviçre Frangı","CHF"]},
@@ -135,6 +139,31 @@ const run = async fn => { try{ await fn() }catch(e){ say(e.message || "Bir hata 
 const form = (id, fn) => { const f=$(id); f.onsubmit=e=>{ e.preventDefault(); const b=f.querySelector("button:not([type=button])"); b.disabled=true;
   run(()=>fn(Object.fromEntries(new FormData(f)))).finally(()=>b.disabled=false); }; };
 
+// ---------- Gizlilik ve hesap silme ----------
+function privacyScreen(){
+  $("#nav").hidden=true;
+  $("#app").innerHTML=`<h1>Bütçe Yönetim KOÇ'u · Gizlilik ve Aydınlatma Metni</h1><div class="card">
+  <p class="mut">Taslak · Son güncelleme: Aralık 2026</p>
+  <h2>Veri sorumlusu</h2><p>${esc(SORUMLU_AD)} · ${esc(ILETISIM)}</p>
+  <h2>İşlenen veriler</h2><p>Ad, soyad, e-posta, isteğe bağlı profil fotoğrafı; girdiğiniz gelir, gider, birikim, kart, hedef ve limit kayıtları; yüklediğiniz fiş ve faturalar; oturum ve güvenlik kayıtları.</p>
+  <h2>Amaç ve hukuki sebep</h2><p>Hesabınızı açmak ve bütçe takibi hizmetini sunmak (KVKK m.5/2-c, sözleşmenin kurulması ve ifası); hizmetin güvenliğini sağlamak (m.5/2-f, meşru menfaat). Veriler reklam için kullanılmaz ve satılmaz.</p>
+  <p>Fiş ve açıklamalara sağlık bilgisi gibi özel nitelikli veriler yazmamanızı öneririz.</p>
+  <h2>Toplama yöntemi</h2><p>Uygulamaya sizin girdiğiniz bilgiler ve oturum sırasında otomatik oluşan teknik kayıtlar.</p>
+  <h2>Aktarım</h2><p>Veriler, yurt dışındaki sunucularda hizmet veren Supabase (veritabanı ve dosyalar), GitHub Pages (uygulama yayını) ve doğrulama e-postaları için Google (Gmail) altyapısında işlenir. Uygulama yöneticisi, teknik bakım sırasında kayıtlara erişebilir.</p>
+  <h2>Saklama ve silme</h2><p>Veriler hesabınız açık kaldığı sürece saklanır. <b>Profil &gt; Hesabımı sil</b> ile hesabınız, kayıtlarınız ve dosyalarınız silinir; hizmet sağlayıcıların yedeklerinden silinmesi ek süre alabilir.</p>
+  <h2>Hesap silme talebi</h2><p>Bu sayfadaki uygulama bağlantısından giriş yapıp Profil bölümünden hesabınızı silebilirsiniz. Giriş yapamıyorsanız ${esc(ILETISIM)} adresine kayıtlı e-postanızdan yazın.</p>
+  <h2>Haklarınız (KVKK m.11)</h2><p>Verilerinizin işlenip işlenmediğini öğrenme, bilgi isteme, düzeltme, silme, aktarılan tarafları öğrenme, itiraz etme ve zararın giderilmesini isteme haklarına sahipsiniz. Başvurularınızı ${esc(ILETISIM)} adresine iletebilirsiniz.</p></div>
+  <button id="back">Uygulamaya dön</button>`;
+  $("#back").onclick=()=>{location.href=location.pathname};
+}
+async function deleteAccount(){
+  if(prompt("Tüm kayıtlarınız kalıcı olarak silinecek ve geri getirilemeyecek. Onaylamak için SİL yazın.")?.trim().toLocaleUpperCase("tr")!=="SİL") return;
+  for(;;){ const files=must(await db.storage.from("belgeler").list(user.id,{limit:100})); if(!files.length) break;
+    const gone=must(await db.storage.from("belgeler").remove(files.map(f=>`${user.id}/${f.name}`))); if(!gone.length) throw new Error("Dosyalar silinemedi, tekrar deneyin."); }
+  must(await db.rpc("delete_account"));
+  await db.auth.signOut({scope:"local"}); say("Hesabınız silindi.");
+}
+
 // ---------- Giriş ----------
 function authScreen(){
   $("#nav").hidden=true;
@@ -143,11 +172,12 @@ function authScreen(){
   <label>Şifre (en az 8 karakter)</label><input name="password" type="password" minlength="8" required>
   <p><button>Giriş yap</button></p><p><button type="button" class="alt" id="forgot">Şifremi unuttum</button></p>
   <details><summary>Hesabım yok</summary><label>Ad</label><input name="first_name"><label>Soyad</label><input name="last_name">
+  <p><label><input type="checkbox" id="read" style="width:auto"> <a href="#gizlilik" target="_blank">Gizlilik ve aydınlatma metnini</a> okudum.</label></p>
   <p><button type="button" class="alt" id="up">Kayıt ol</button></p></details></form>`;
   form("#f", async v=>must(await db.auth.signInWithPassword({email:v.email,password:v.password})));
   $("#forgot").onclick=()=>run(async()=>{const email=$("#f").email.value.trim(); if(!email) return say("Önce e-posta adresini yaz.");
     must(await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname})); say("Sıfırlama bağlantısı gönderildi. E-postanı ve spam klasörünü kontrol et.");});
-  $("#up").onclick=()=>run(async()=>{ const f=$("#f"); if(!f.reportValidity()) return; const v=Object.fromEntries(new FormData(f));
+  $("#up").onclick=()=>run(async()=>{ const f=$("#f"); if(!f.reportValidity()) return; if(!$("#read").checked) return say("Kayıt için aydınlatma metnini okuduğunuzu işaretleyin."); const v=Object.fromEntries(new FormData(f));
     const d=must(await db.auth.signUp({email:v.email,password:v.password,options:{data:{first_name:v.first_name,last_name:v.last_name}}}));
     if(!d.session) say("E-postanıza gelen onay bağlantısına tıklayıp giriş yapın."); });
 }
@@ -471,7 +501,7 @@ const PAGES = {
   ${limits(day(new Date()).slice(0,7)).length?`<div class="card">${limitRows(limits(day(new Date()).slice(0,7)))}</div>`:""}
   <h2>Kategoriler</h2><form id="cf" class="card"><select name="kind">${opts([["gider","Gider"],["gelir","Gelir"]])}</select><label>Yeni kategori</label><input name="name" required><label>Üst kategori (alt kategori eklemek için)</label><select name="parent_id"><option value="">Yok</option>${opts(S.cats.filter(c=>!c.archived&&!c.parent_id).map(c=>[c.id,`${c.name} (${c.kind})`]))}</select><p><button>Ekle</button></p></form>
   <details><summary>Kategorileri düzenle</summary><div class="card">${S.cats.filter(c=>!c.archived).map(c=>`<div class="row"><span>${esc(c.name)} <span class="mut">${c.kind}</span></span><span><button class="alt" data-ren="${c.id}">Ad değiştir</button> <button class="alt" data-del="${c.id}">Sil</button></span></div>`).join("")}</div></details>
-  <p><button class="alt" id="theme">Açık / koyu tema</button></p><p><button class="alt" id="out">Çıkış yap</button></p>`,
+  <p><button class="alt" id="theme">Açık / koyu tema</button></p><p><button class="alt" id="out">Çıkış yap</button></p><p><a href="#gizlilik" target="_blank">Gizlilik ve aydınlatma metni</a></p><p><button class="alt" id="delacc" style="color:var(--gid)">Hesabımı sil</button></p>`,
   bind(){
    form("#pf", async ({photo,...v})=>{if(photo?.size) v.avatar_path=await upload(photo,"profil"); must(await db.from("profiles").update(v).eq("id",user.id)); say("Kaydedildi"); await load()});
    form("#op", async v=>{const n=parseNum(v.v); if(!Number.isFinite(n)) throw new Error("Geçerli bir tutar yazın."); must(await db.from("accounts").update({opening_balance:n}).eq("id",v.id)); say("Kaydedildi"); await load()});
@@ -489,6 +519,7 @@ const PAGES = {
    $("#newb").onclick=onboarding;
    $("#theme").onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
    $("#out").onclick=()=>db.auth.signOut();
+   $("#delacc").onclick=()=>run(deleteAccount);
   }};
  }
 };
@@ -513,7 +544,8 @@ function setTheme(t){ document.documentElement.dataset.theme=t; try{localStorage
 let saved; try{saved=localStorage.getItem("tema")}catch{}
 setTheme(saved || (matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
 
-if(SUPABASE_URL.startsWith("BURAYA")) $("#app").innerHTML="<h1>Bütçe Yönetim KOÇ'u</h1><div class='card'>Kurulum gerekli: index.html içine Supabase URL ve anon key yazın.</div>";
+if(location.hash==="#gizlilik") privacyScreen();
+else if(SUPABASE_URL.startsWith("BURAYA")) $("#app").innerHTML="<h1>Bütçe Yönetim KOÇ'u</h1><div class='card'>Kurulum gerekli: index.html içine Supabase URL ve anon key yazın.</div>";
 else {
   db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
   let uid;
