@@ -49,6 +49,8 @@ main{max-width:1100px}.dash{display:grid;gap:0 14px}@media(min-width:800px){.das
 @keyframes grow{from{transform:scaleY(0)}}@keyframes wide{from{transform:scaleX(0)}}@keyframes pop{from{transform:scale(.7) rotate(-90deg);opacity:0}}
 .days{display:flex;align-items:flex-end;gap:2px;height:120px}.days i{flex:1;min-height:3px;border-radius:4px 4px 0 0;background:linear-gradient(#dc9a82,#b8604a)}.days i.zero{background:var(--line)}
 .cmp{margin:10px 0}.cmp .bar{margin:4px 0}
+#party{position:fixed;inset:0;z-index:10;background:#0007;display:grid;place-items:center;padding:20px}#party .card{max-width:420px;text-align:center;padding:24px}#party .e{font-size:54px}
+@media(prefers-reduced-motion:no-preference){#party .card{animation:pop .5s ease-out}}
 </style>
 </head>
 <body>
@@ -203,7 +205,7 @@ function txForm(type, old){
       description:v.description,occurred_at:new Date(v.at+":00+03:00").toISOString()};
     const {error} = old ? await db.rpc("replace_transaction",{tx:old.id,n:row}) : await db.from("transactions").insert(row);
     if(error && error.code!=="23505") throw error;
-    say("Kaydedildi"); if(old){editing=null; page="gecmis"} await load(); }); };
+    say("Kaydedildi"); if(old){editing=null; page="gecmis"} await load(); if(type==="birikim_al"&&!old) celebrate(row.asset_code,q); }); };
   return {html,bind};
 }
 
@@ -323,6 +325,16 @@ function recoveryScreen(){
   $("#nav").hidden=true;
   $("#app").innerHTML=`<h1>Yeni şifre belirle</h1><form id="f" class="card"><label>Yeni şifre (en az 8 karakter)</label><input name="password" type="password" minlength="8" required><p><button>Kaydet</button></p></form>`;
   form("#f", async v=>{must(await db.auth.updateUser({password:v.password})); recovering=false; say("Şifren değişti"); await load()});
+}
+
+const CHEERS=["Tebrikler! Geleceğini güvenceye almaya bir adım daha yaklaştın.","Harika! Bugünkü bu adım, yarının rahatlığı.","Aferin sana! Kendine yatırım yaptın.","Süper! Hedeflerin artık biraz daha yakın.","Bravo! Küçük adımlar büyük birikimlere dönüşür."];
+const QUOTES=[["Damlaya damlaya göl olur.","Atasözü"],["Ak akçe kara gün içindir.","Atasözü"],["Sakla samanı, gelir zamanı.","Atasözü"],["İşten artmaz, dişten artar.","Atasözü"],
+ ["Küçük masraflara dikkat et; ufacık bir sızıntı koca bir gemiyi batırır.","Benjamin Franklin"],["Tutumluluk büyük bir gelirdir.","Cicero"],
+ ["Yoksul, az şeye sahip olan değil, daha fazlasını arzulayandır.","Seneca"],["Tutumluluk olmadan kimse zengin olamaz; onunla ise çok az kişi yoksul kalır.","Samuel Johnson"]];
+function celebrate(code, qty){
+  const pick=a=>a[Math.floor(Math.random()*a.length)], [q,who]=pick(QUOTES), d=document.createElement("div"); d.id="party";
+  d.innerHTML=`<div class="card"><div class="e">🎉</div><h2>${num(qty)} ${ASSET[code][1]} ${ASSET[code][0]} birikimine eklendi</h2><p>${pick(CHEERS)}</p><p class="bir"><i>“${q}”</i><br><span class="mut">${who}</span></p><button>Devam</button></div>`;
+  document.body.append(d); d.querySelector("button").onclick=()=>d.remove();
 }
 
 const PAGES = {
