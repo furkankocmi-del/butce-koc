@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bütçe Yönetim KOÇ'u</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#1f4e79">
 <style>
 :root{--bg:#f4f6f8;--card:#fff;--tx:#17212b;--mut:#66727f;--line:#e2e7ec;--pri:#1f4e79;--gel:#15803d;--gid:#c2362b;--bir:#a86d00}
 :root[data-theme=dark]{--bg:#0f1419;--card:#19212a;--tx:#e8edf2;--mut:#97a3af;--line:#2a3541;--pri:#5b9bd5;--gel:#4ade80;--gid:#f87171;--bir:#fbbf24}
@@ -209,7 +212,7 @@ const PAGES = {
     return {n:d.toLocaleDateString("tr-TR",{month:"long",timeZone:"UTC"}),...totals(S.tx,k+"-01",k+"-31")}});
   const max=Math.max(1,...months.flatMap(x=>[x.gelir,x.gider]));
   const t=txForm("transfer");
-  return {html:`<h1>${esc(S.budget.name)}</h1>
+  return {html:`<h1>Bütçe Yönetim KOÇ'u</h1><div class="mut" style="margin:-10px 0 12px">${esc(S.budget.name)}</div>
   <div class="card hero"><div class="mut">Kullanılabilir bakiye</div><div class="big">${tl(avail)}</div><div class="mut">Kredi kartı borcu: ${tl(debt)}</div></div>
   <h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
   ${S.goals?.length?`<h2>Hedeflerim</h2>${S.goals.slice(0,3).map(g=>goalCard(g,false)).join("")}`:""}
