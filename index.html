@@ -22,6 +22,14 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);b
 nav button{background:none;color:var(--mut);font-size:12px;padding:14px 2px;border-radius:0}nav button.on{color:var(--pri)}
 .bar{height:8px;border-radius:4px;background:currentColor;margin:3px 0}
 #msg{position:fixed;top:10px;left:10px;right:10px;background:var(--tx);color:var(--bg);padding:12px;border-radius:10px;display:none;z-index:9}
+.hero{background:linear-gradient(135deg,#1f4e79,#2b7a8c);color:#fff;border:0;border-radius:20px;padding:20px}.hero .mut{color:#dbeafe}.hero .big{font-size:32px}
+.card{box-shadow:0 2px 8px rgba(0,0,0,.05);border-radius:18px}
+.grid{grid-template-columns:repeat(3,1fr);gap:8px}.grid .card{padding:12px 10px}.grid .big{font-size:clamp(13px,3.3vw,21px);overflow-wrap:anywhere}
+.grid .card.gel{border-top:4px solid var(--gel)}.grid .card.gid{border-top:4px solid var(--gid)}.grid .card.bir{border-top:4px solid var(--bir)}
+.track{height:12px;border-radius:8px;background:var(--line);overflow:hidden;margin:8px 0}.track i{display:block;height:100%;background:var(--bir);border-radius:8px}
+nav button span{display:block;font-size:20px;line-height:1.2}nav button{font-size:11px}nav button.on{background:var(--bg)}
+.donut{width:150px;height:150px;border-radius:50%;margin:4px auto 12px;position:relative}.donut:after{content:"";position:absolute;inset:34px;border-radius:50%;background:var(--card)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 </style>
 </head>
 <body>
@@ -87,6 +95,8 @@ async function load(){
   if(!S.budgets.length) return onboarding();
   let saved; try{saved=localStorage.getItem("butce")}catch{}
   S.budget = S.budgets.find(b=>b.id===saved) || S.budgets[0];
+  const g = await db.from("goals").select("*").eq("budget_id",S.budget.id).order("created_at"); // tablo yoksa uygulama yine açılır
+  S.goals = g.error ? null : g.data;
   [S.tx,S.cats,S.acc,S.prices] = await Promise.all([all("transactions","occurred_at"),all("categories","name"),all("account_balances","name"),all("asset_prices","priced_at")]);
   render();
 }
@@ -120,7 +130,7 @@ function onboarding(){
 const opts = (list, sel) => list.map(([v,l])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(l)}</option>`).join("");
 const accOpts = (card=true) => opts(S.acc.filter(a=>card||a.type!=="kredi_karti").map(a=>[a.id,`${a.name} (${tl(a.balance)})`]));
 const catName = id => S.cats.find(c=>c.id===id)?.name || "";
-const stat = (t,v,c="") => `<div class="card"><div class="mut">${t}</div><div class="big ${c}">${v}</div></div>`;
+const stat = (t,v,c="") => `<div class="card ${c}"><div class="mut">${t}</div><div class="big ${c}">${v}</div></div>`;
 function txList(list){ return list.length ? `<div class="card">`+list.map(t=>{
   const label = t.asset_code ? `${num(t.quantity)} ${ASSET[t.asset_code][1]} ${ASSET[t.asset_code][0]}` : catName(t.category_id)||TYPES[t.type];
   const cls = t.type==="gelir"?"gel":t.type==="gider"?"gid":t.asset_code?"bir":"";
@@ -154,7 +164,40 @@ function txForm(type){
   return {html,bind};
 }
 
+function goalCard(g, edit){
+  const h=holdings(S.tx);
+  const cur = g.source==="elle" ? +g.saved : g.source==="toplam" ? Object.values(h).reduce((s,x)=>s+x.cost,0) : (h[g.source]?.qty||0);
+  const fmt = v => ASSET[g.source] ? `${num(v)} ${ASSET[g.source][1]}` : tl(v);
+  const pct = Math.min(100, Math.floor(cur/g.target*100));
+  return `<div class="card"><div class="row"><b>${esc(g.name)}</b><b class="bir">%${pct}</b></div><div class="track"><i style="width:${pct}%"></i></div>
+  <div class="mut">${fmt(cur)} / ${fmt(+g.target)} · ${cur>=g.target?"Hedefe ulaşıldı 🎉":"Kalan "+fmt(g.target-cur)}</div>
+  ${edit&&g.source==="elle"?`<form class="row" data-add="${g.id}"><input name="v" inputmode="decimal" placeholder="Ayrılan tutar (TL)" required><button>Ekle</button></form>`:""}
+  ${edit?`<div class="row"><span></span><button class="alt" data-gdel="${g.id}">Hedefi sil</button></div>`:""}</div>`;
+}
+function donut(){
+  const [from,to]=range("ay"), o={};
+  S.tx.filter(t=>{const d=day(t.occurred_at); return t.type==="gider"&&!t.voided_at&&d>=from&&d<=to}).forEach(t=>o[catName(t.category_id)]=(o[catName(t.category_id)]||0)+ +t.amount_try);
+  let e=Object.entries(o).sort((a,b)=>b[1]-a[1]); if(!e.length) return "";
+  if(e.length>6) e=[...e.slice(0,5),["Diğer kategoriler",e.slice(5).reduce((s,x)=>s+x[1],0)]];
+  const col=["#c2362b","#e07a1f","#d4a017","#2b7a8c","#4a6fa5","#8a63a8"], sum=e.reduce((s,x)=>s+x[1],0); let a=0;
+  const parts=e.map(([,v],i)=>`${col[i]} ${a}% ${a+=v/sum*100}%`).join(",");
+  return `<h2>Bu ay nereye gitti?</h2><div class="card"><div class="donut" style="background:conic-gradient(${parts})"></div>${e.map(([n,v],i)=>`<div class="row"><span><i class="dot" style="background:${col[i]}"></i>${esc(n)}</span><span>${tl(v)}</span></div>`).join("")}</div>`;
+}
+
 const PAGES = {
+ hedef(){
+  if(!S.goals) return {html:`<h1>Hedefler</h1><div class="card">Hedefleri açmak için Supabase'de <b>2_hedefler.sql</b> dosyasını çalıştırın, sonra sayfayı yenileyin.</div>`,bind(){}};
+  return {html:`<h1>Hedefler</h1>${S.goals.map(g=>goalCard(g,true)).join("")||'<div class="card mut">Henüz hedef yok.</div>'}
+  <h2>Yeni hedef</h2><form id="gf" class="card"><label>Hedef adı</label><input name="name" placeholder="Ör. Tatil, Araba, Ev" required>
+  <label>Nasıl takip edilsin?</label><select name="source">${opts([["elle","Ayırdığım tutarı kendim ekleyeceğim (TL)"],["toplam","Tüm birikimlerim (TL, alış maliyeti)"],...Object.entries(ASSET).filter(([k])=>!["TL_NAKIT","MEVDUAT"].includes(k)).map(([k,v])=>[k,`${v[0]} (${v[1]})`])])}</select>
+  <label>Hedef miktar</label><input name="target" inputmode="decimal" required><p><button>Hedef oluştur</button></p></form>`,
+  bind(){
+   form("#gf", async v=>{const t=parseNum(v.target); if(!(t>0)) throw new Error("Hedef sıfırdan büyük olmalı."); must(await db.from("goals").insert({name:v.name,source:v.source,target:t,budget_id:S.budget.id})); await load()});
+   document.querySelectorAll("[data-add]").forEach(f=>f.onsubmit=e=>{e.preventDefault(); const b=f.querySelector("button"); b.disabled=true; run(async()=>{const n=parseNum(f.v.value); if(!Number.isFinite(n)) throw new Error("Geçerli bir tutar yazın.");
+     const g=S.goals.find(x=>x.id===f.dataset.add); must(await db.from("goals").update({saved:Math.max(0,+g.saved+n)}).eq("id",g.id)); await load()}).finally(()=>b.disabled=false)});
+   document.querySelectorAll("[data-gdel]").forEach(b=>b.onclick=()=>{if(confirm("Hedef silinsin mi?")) run(async()=>{must(await db.from("goals").delete().eq("id",b.dataset.gdel)); await load()})});
+  }};
+ },
  ana(){
   const all=totals(S.tx), m=totals(S.tx,...range("ay")), p=totals(S.tx,...range("gecenay"));
   const avail=S.acc.filter(a=>a.type!=="kredi_karti").reduce((s,a)=>s+ +a.balance,0);
@@ -167,8 +210,10 @@ const PAGES = {
   const max=Math.max(1,...months.flatMap(x=>[x.gelir,x.gider]));
   const t=txForm("transfer");
   return {html:`<h1>${esc(S.budget.name)}</h1>
-  <div class="card"><div class="mut">Kullanılabilir bakiye</div><div class="big">${tl(avail)}</div><div class="mut">Kredi kartı borcu: ${tl(debt)}</div></div>
+  <div class="card hero"><div class="mut">Kullanılabilir bakiye</div><div class="big">${tl(avail)}</div><div class="mut">Kredi kartı borcu: ${tl(debt)}</div></div>
   <h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
+  ${S.goals?.length?`<h2>Hedeflerim</h2>${S.goals.slice(0,3).map(g=>goalCard(g,false)).join("")}`:""}
+  ${donut()}
   <h2>Toplam</h2><div class="grid">${stat("Gelir",tl(all.gelir),"gel")}${stat("Gider",tl(all.gider),"gid")}${stat("Birikim (maliyet)",tl(saved),"bir")}</div>
   <h2>Son 6 ay</h2><div class="card">${months.map(x=>`<div class="mut">${x.n}: <span class="gel">${tl(x.gelir)}</span> / <span class="gid">${tl(x.gider)}</span></div>
    <div class="bar gel" style="width:${x.gelir/max*100}%"></div><div class="bar gid" style="width:${x.gider/max*100}%"></div>`).join("")}</div>
@@ -231,7 +276,7 @@ function render(){
   const {html,bind}=PAGES[page](); $("#app").innerHTML=html; bind();
   document.querySelectorAll("[data-void]").forEach(b=>b.onclick=()=>{ if(confirm("İşlem iptal edilsin mi? Kayıt geçmişte kalır.")) run(async()=>{must(await db.rpc("void_transaction",{tx:b.dataset.void})); await load()}) });
   $("#nav").hidden=false;
-  $("#nav").innerHTML=[["ana","Ana Sayfa"],["gelir","Gelir"],["gider","Gider"],["birikim","Birikim"],["gecmis","Geçmiş"],["profil","Profil"]].map(([k,l])=>`<button class="${k===page?"on":""}" data-page="${k}">${l}</button>`).join("");
+  $("#nav").innerHTML=[["ana","🏠","Ana Sayfa"],["gelir","💰","Gelir"],["gider","🧾","Gider"],["birikim","🪙","Birikim"],["gecmis","📊","Rapor"],["hedef","🎯","Hedef"],["profil","👤","Profil"]].map(([k,i,l])=>`<button class="${k===page?"on":""}" data-page="${k}"><span>${i}</span>${l}</button>`).join("");
   document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{page=b.dataset.page; render(); scrollTo(0,0)});
 }
 function setTheme(t){ document.documentElement.dataset.theme=t; try{localStorage.setItem("tema",t)}catch{} }
