@@ -72,10 +72,12 @@ body:before{content:"";position:fixed;left:0;right:0;bottom:0;height:34vh;z-inde
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.9}}
 .card,.dash>section,.bar,.track{max-width:100%}body{overflow-x:hidden}
 .help{padding-top:8px;font-size:15px}.help ul,.help ol{padding-left:20px;margin:6px 0}.help li{margin:6px 0}details.card>summary{cursor:pointer}
+#tools{position:fixed;top:10px;right:12px;z-index:6;display:flex;gap:8px}.tool{width:42px;height:42px;padding:0;border-radius:50%;background:var(--card);color:var(--tx);border:1px solid var(--line);box-shadow:0 2px 8px #0002;font-size:19px}
+#fab{position:fixed;right:16px;bottom:78px;z-index:6;width:56px;height:56px;padding:0;border-radius:50%;font-size:30px;box-shadow:0 4px 14px #0004}main h1{padding-right:100px}
 </style>
 </head>
 <body>
-<div id="msg"></div><main id="app">Yükleniyor…</main><nav id="nav" hidden></nav>
+<div id="tools" hidden><button id="eye" class="tool"></button><button id="help" class="tool" data-go="yardim" title="Nasıl kullanılır?">❓</button></div><button id="fab" hidden title="Hızlı gider ekle">＋</button><div id="msg"></div><main id="app">Yükleniyor…</main><nav id="nav" hidden></nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // >>> Supabase > Project Settings > API bölümünden alıp buraya yapıştırın
@@ -95,7 +97,9 @@ const TYPES = {gelir:"Gelir",gider:"Gider",transfer:"Transfer",birikim_al:"Birik
 const TZ = "Europe/Istanbul";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const tl = n => new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY"}).format(n || 0);
+let hidden=false; try{hidden=localStorage.getItem("gizli_baslat")==="1"||localStorage.getItem("gizli")==="1"}catch{}
+const tl = n => hidden?"₺ ••••":new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY"}).format(n || 0);
+const nq = v => hidden?"•••":num(v);
 const num = n => new Intl.NumberFormat("tr-TR",{maximumFractionDigits:6}).format(n);
 const day = d => new Date(d).toLocaleDateString("en-CA",{timeZone:TZ});        // YYYY-MM-DD
 const nowLocal = () => new Date().toLocaleString("sv-SE",{timeZone:TZ}).slice(0,16).replace(" ","T");
@@ -158,7 +162,7 @@ const form = (id, fn) => { const f=$(id); f.onsubmit=e=>{ e.preventDefault(); co
 
 // ---------- Gizlilik ve hesap silme ----------
 function privacyScreen(){
-  $("#nav").hidden=true;
+  $("#nav").hidden=true; $("#tools").hidden=true; $("#fab").hidden=true;
   $("#app").innerHTML=`<h1>Bütçe Yönetim KOÇ'u · Gizlilik ve Aydınlatma Metni</h1><div class="card">
   <p class="mut">Taslak · Son güncelleme: Aralık 2026</p>
   <h2>Veri sorumlusu</h2><p>${esc(SORUMLU_AD)} · ${esc(ILETISIM)}</p>
@@ -183,7 +187,7 @@ async function deleteAccount(){
 
 // ---------- Giriş ----------
 function authScreen(){
-  $("#nav").hidden=true;
+  $("#nav").hidden=true; $("#tools").hidden=true; $("#fab").hidden=true;
   $("#app").innerHTML=`<h1>Bütçe Yönetim KOÇ'u</h1><form id="f" class="card">
   <label>E-posta</label><input name="email" type="email" required>
   <label>Şifre (en az 8 karakter)</label><input name="password" type="password" minlength="8" required>
@@ -199,7 +203,7 @@ function authScreen(){
     if(!d.session) say("E-postanıza gelen onay bağlantısına tıklayıp giriş yapın."); });
 }
 function onboarding(){
-  $("#nav").hidden=true;
+  $("#nav").hidden=true; $("#tools").hidden=true; $("#fab").hidden=true;
   $("#app").innerHTML=`<h1>Kullanım amacınız nedir?</h1><form id="f" class="card">
   <label>Kullanım modu</label><select name="mode"><option value="aile">Aile / Kişisel Bütçe</option><option value="sirket">Şirket / İşletme Bütçesi</option></select>
   <label>Bütçe adı</label><input name="name" required><p><button>Başla</button></p></form>`;
@@ -212,7 +216,7 @@ const accOpts = (card=true) => opts(S.acc.filter(a=>card||a.type!=="kredi_karti"
 const catName = id => S.cats.find(c=>c.id===id)?.name || "";
 const stat = (t,v,c="") => `<div class="card ${c}"><div class="mut">${t}</div><div class="big ${c}">${v}</div></div>`;
 function txList(list){ return list.length ? `<div class="card">`+list.map(t=>{
-  const label = t.asset_code ? `${num(t.quantity)} ${ASSET[t.asset_code][1]} ${ASSET[t.asset_code][0]}` : catName(t.category_id)||TYPES[t.type];
+  const label = t.asset_code ? `${nq(t.quantity)} ${ASSET[t.asset_code][1]} ${ASSET[t.asset_code][0]}` : catName(t.category_id)||TYPES[t.type];
   const cls = t.type==="gelir"?"gel":t.type==="gider"?"gid":t.asset_code?"bir":"";
   return `<div class="row" style="${t.voided_at?"opacity:.45;text-decoration:line-through":""}"><div><b>${icon(t)} ${esc(label)}</b><div class="mut">${TYPES[t.type]} · ${new Date(t.occurred_at).toLocaleString("tr-TR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})} ${esc(t.description)}</div></div>
   <div style="text-align:right"><div class="${cls}">${tl(t.amount_try)}</div>${t.document_path?`<button class="alt" data-doc="${esc(t.document_path)}">Fiş</button> `:""}${t.voided_at?"":`<button class="alt" data-edit="${t.id}">Düzenle</button> <button class="alt" data-void="${t.id}">İptal</button>`}</div></div>`}).join("")+`</div>` : `<div class="card mut">Henüz kayıt yok.</div>`; }
@@ -266,7 +270,7 @@ function txForm(type, old){
 function goalCard(g, edit){
   const h=holdings(S.tx);
   const cur = g.source==="elle" ? +g.saved : g.source==="toplam" ? Object.values(h).reduce((s,x)=>s+x.cost,0) : (h[g.source]?.qty||0);
-  const fmt = v => ASSET[g.source] ? `${num(v)} ${ASSET[g.source][1]}` : tl(v);
+  const fmt = v => ASSET[g.source] ? `${nq(v)} ${ASSET[g.source][1]}` : tl(v);
   const pct = Math.min(100, Math.floor(cur/g.target*100));
   return `<div class="card"><div style="display:flex;gap:14px;align-items:center"><div class="ring" style="background:conic-gradient(var(--bir) ${pct}%,var(--line) 0)"><b>%${pct}</b></div>
   <div><b>${esc(g.name)}</b><div class="mut">${fmt(cur)} / ${fmt(+g.target)}<br>${cur>=g.target?"Hedefe ulaşıldı 🎉":"Kalan "+fmt(g.target-cur)}<br>${eta(g,cur)}</div></div></div>
@@ -296,7 +300,7 @@ function summary(){
 }
 function assetPie(){
   return pie("Birikim dağılımı", Object.entries(holdings(S.tx)).map(([k,x])=>{const p=S.prices.find(z=>z.asset_code===k)?.price_try;
-    return [ASSET[k][0], p?p*x.qty:x.cost, `<div class="mut">${num(x.qty)} ${ASSET[k][1]} · ${p?"güncel değer":"alış maliyeti"}</div>`]}));
+    return [ASSET[k][0], p?p*x.qty:x.cost, `<div class="mut">${nq(x.qty)} ${ASSET[k][1]} · ${p?"güncel değer":"alış maliyeti"}</div>`]}));
 }
 function balanceLine(months){ // ay sonu nakit + banka
   const ids=new Set(S.acc.filter(a=>a.type!=="kredi_karti").map(a=>a.id)), now=S.acc.filter(a=>ids.has(a.id)).reduce((s,a)=>s+ +a.balance,0);
@@ -338,8 +342,8 @@ function assetReport(){
   const h=holdings(S.tx), keys=Object.keys(h); if(!keys.length) return "";
   return `<h2>Altın, döviz ve yatırım geçmişi</h2>${keys.map(k=>{const x=h[k], price=S.prices.find(p=>p.asset_code===k)?.price_try;
     const buys=S.tx.filter(t=>t.asset_code===k&&t.type==="birikim_al"&&!t.voided_at);
-    return `<details class="card"><summary><b>${ASSET[k][0]}</b> · ${num(x.qty)} ${ASSET[k][1]}</summary><div class="mut">Eldekinin maliyeti: ${tl(x.cost)}${price?` · Güncel değer: ${tl(price*x.qty)} · Kâr/zarar: ${tl(price*x.qty-x.cost)}`:""}${x.realized?` · Satışlardan: ${tl(x.realized)}`:""}</div>
-    <table><tr><th>Alış tarihi</th><th>Miktar</th><th>Ödenen</th></tr>${buys.map(t=>`<tr><td>${day(t.occurred_at).split("-").reverse().join(".")}</td><td>${num(t.quantity)}</td><td>${tl(t.amount_try)}</td></tr>`).join("")}</table></details>`}).join("")}`;
+    return `<details class="card"><summary><b>${ASSET[k][0]}</b> · ${nq(x.qty)} ${ASSET[k][1]}</summary><div class="mut">Eldekinin maliyeti: ${tl(x.cost)}${price?` · Güncel değer: ${tl(price*x.qty)} · Kâr/zarar: ${tl(price*x.qty-x.cost)}`:""}${x.realized?` · Satışlardan: ${tl(x.realized)}`:""}</div>
+    <table><tr><th>Alış tarihi</th><th>Miktar</th><th>Ödenen</th></tr>${buys.map(t=>`<tr><td>${day(t.occurred_at).split("-").reverse().join(".")}</td><td>${nq(t.quantity)}</td><td>${tl(t.amount_try)}</td></tr>`).join("")}</table></details>`}).join("")}`;
 }
 
 const ICONS={"Kira":"🏠","Elektrik":"⚡","Su":"💧","Doğalgaz":"🔥","İnternet":"🌐","Telefon faturası":"📱","Aidat":"🏢","Temizlik":"🧽","Ev ihtiyaçları":"🛋️","Market":"🛒","Pazar alışverişi":"🥬","Dışarıda yemek":"🍽️","Kahve":"☕","Restoran":"🍝","Eğlence":"🎬","Tatil":"🏖️","Akaryakıt":"⛽","Araç bakım":"🔧","Otopark":"🅿️","Toplu taşıma":"🚌","Giyim":"👗","Kozmetik":"💄","Sağlık":"🩺","Eğitim":"📚","Çocuk giderleri":"🧸","Kişisel bakım":"💆","Spor":"🏃","Abonelikler":"📺","Maaş":"💼","Kira geliri":"🏘️"};
@@ -376,7 +380,7 @@ function bindRows(){
   document.querySelectorAll("[data-doc]").forEach(b=>b.onclick=()=>{const w=window.open(); run(async()=>{const u=await signed(b.dataset.doc); if(w) w.location=u; else location.href=u})});
 }
 function recoveryScreen(){
-  $("#nav").hidden=true;
+  $("#nav").hidden=true; $("#tools").hidden=true; $("#fab").hidden=true;
   $("#app").innerHTML=`<h1>Yeni şifre belirle</h1><form id="f" class="card"><label>Yeni şifre (en az 8 karakter)</label><input name="password" type="password" minlength="8" required><p><button>Kaydet</button></p></form>`;
   form("#f", async v=>{must(await db.auth.updateUser({password:v.password})); recovering=false; say("Şifren değişti"); await load()});
 }
@@ -387,7 +391,7 @@ const QUOTES=[["Damlaya damlaya göl olur.","Atasözü"],["Ak akçe kara gün i�
  ["Yoksul, az şeye sahip olan değil, daha fazlasını arzulayandır.","Seneca"],["Tutumluluk olmadan kimse zengin olamaz; onunla ise çok az kişi yoksul kalır.","Samuel Johnson"]];
 function celebrate(code, qty){
   const pick=a=>a[Math.floor(Math.random()*a.length)], [q,who]=pick(QUOTES), d=document.createElement("div"); d.id="party";
-  d.innerHTML=`<div class="card"><div class="e">🎉</div><h2>${num(qty)} ${ASSET[code][1]} ${ASSET[code][0]} birikimine eklendi</h2><p>${pick(CHEERS)}</p><p class="bir"><i>“${q}”</i><br><span class="mut">${who}</span></p><button>Devam</button></div>`;
+  d.innerHTML=`<div class="card"><div class="e">🎉</div><h2>${nq(qty)} ${ASSET[code][1]} ${ASSET[code][0]} birikimine eklendi</h2><p>${pick(CHEERS)}</p><p class="bir"><i>“${q}”</i><br><span class="mut">${who}</span></p><button>Devam</button></div>`;
   document.body.append(d); d.querySelector("button").onclick=()=>d.remove();
 }
 
@@ -522,7 +526,7 @@ const PAGES = {
   return {html:`<h1>❓ Nasıl kullanılır?</h1><p class="mut">Bütçe Yönetim KOÇ'u; gelirini, giderini, kredi kartlarını, altın ve döviz birikimini tek yerde takip etmeni sağlar. Başlıklara dokunarak aç.</p>
   ${sec("1. Başlarken",`<ol><li><b>Kayıt ol:</b> e-posta, en az 8 karakterlik şifre, ad ve soyad yaz; aydınlatma metnini okuduğunu işaretle.</li><li><b>Kullanım amacını seç:</b> Aile / Kişisel Bütçe ya da Şirket / İşletme. Bütçene bir ad ver (ör. Ev Bütçem). Bu seçimi sonra Profil'den değiştirebilirsin.</li><li><b>Açılış bakiyelerini gir:</b> Profil > Hesap açılış bakiyeleri bölümünden elindeki nakdi ve bankadaki parayı yaz. Kredi kartı borcun varsa eksi (−) yaz. Bunu yapmazsan bakiye sıfırdan başlar.</li></ol><p>Her bütçede hazır üç hesap bulunur: <b>Nakit</b>, <b>Banka</b>, <b>Kredi Kartı</b>.</p>`,true)}
   ${sec("2. Alt menü",`<ul><li>🏠 <b>Ana Sayfa:</b> genel durum</li><li>💰 <b>Gelir:</b> gelir ekle, gelir grafikleri</li><li>🧾 <b>Gider:</b> gider ekle, tekrarlayan giderler, harcama grafikleri</li><li>🪙 <b>Birikim:</b> altın, döviz ve diğer birikimler</li><li>📊 <b>Rapor:</b> arama, aylık değerlendirme, geçmiş</li><li>🎯 <b>Hedef:</b> birikim hedeflerin</li><li>👤 <b>Profil:</b> ayarlar, kartlar, kategoriler, limitler</li></ul>`)}
-  ${sec("3. Ana Sayfa",`<ul><li><b>Kullanılabilir bakiye:</b> nakit ve bankadaki paran. Kredi kartı borcu ayrıca altında yazar.</li><li><b>Hatırlatmalar:</b> bugün harcama girmediysen, ayın ilk günlerinde geçen ayın raporu hazırsa, bütçe limitinin %80'ine yaklaştıysan uyarı çıkar.</li><li><b>Yaklaşan ödemeler:</b> 7 gün içindeki tekrarlayan giderler. Ödeyince <b>Ödendi</b>'ye bas.</li><li><b>Kaydırmalı kartlar:</b> sağa kaydır; haftalık özet, tasarruf oranı ve günün ipucu.</li><li><b>Bu ay / Toplam:</b> yeşil gelir, kırmızı gider, sarı birikim. Oklar geçen aya göre değişimi gösterir.</li><li><b>Hedeflerim:</b> ilk üç hedefin yüzdesi.</li><li><b>Grafikler:</b> kredi kartı doluluğu, harcama halkası, ısı haritası (güne dokun), günlük harcama, geçen aya göre, hafta günü, son 6 ay ve bakiye çizgisi.</li></ul>`)}
+  ${sec("3. Ana Sayfa",`<ul><li><b>Sağ üstteki 👁 düğmesi:</b> yanında biri varsa tutarları gizler (••••), tekrar basınca gösterir. Seçimin hatırlanır; Profil'den "açılırken gizle" de seçebilirsin. Sağ üstteki ❓ bu rehberi açar, sağ alttaki ＋ hızlı gider eklemeni sağlar.</li><li><b>Kullanılabilir bakiye:</b> nakit ve bankadaki paran. Kredi kartı borcu ayrıca altında yazar.</li><li><b>Hatırlatmalar:</b> bugün harcama girmediysen, ayın ilk günlerinde geçen ayın raporu hazırsa, bütçe limitinin %80'ine yaklaştıysan uyarı çıkar.</li><li><b>Yaklaşan ödemeler:</b> 7 gün içindeki tekrarlayan giderler. Ödeyince <b>Ödendi</b>'ye bas.</li><li><b>Kaydırmalı kartlar:</b> sağa kaydır; haftalık özet, tasarruf oranı ve günün ipucu.</li><li><b>Bu ay / Toplam:</b> yeşil gelir, kırmızı gider, sarı birikim. Oklar geçen aya göre değişimi gösterir.</li><li><b>Hedeflerim:</b> ilk üç hedefin yüzdesi.</li><li><b>Grafikler:</b> kredi kartı doluluğu, harcama halkası, ısı haritası (güne dokun), günlük harcama, geçen aya göre, hafta günü, son 6 ay ve bakiye çizgisi.</li></ul>`)}
   ${sec("4. Gelir ekleme",`<ol><li>Gelir sayfasında <b>+ Gelir ekle</b>'ye dokun.</li><li>Kategori (maaş, kira geliri vb.), tutar, hesap, tarih-saat ve istersen açıklama yaz. Tarih ve saat otomatik gelir, değiştirebilirsin.</li><li>Dövizle gelir aldıysan para birimini seç ve <b>kuru</b> yaz (1 birim = kaç TL). TL karşılığı hesaplanır.</li><li>İstersen fiş veya belge ekle (en fazla 5 MB). Kayıt listesinde <b>Fiş</b> düğmesiyle açılır.</li></ol>`)}
   ${sec("5. Gider ekleme ve tekrarlayan giderler",`<ol><li>Gider sayfasında <b>+ Gider ekle</b>'ye dokun, kategori ve tutarı gir.</li><li><b>Hesap</b> olarak Nakit, Banka ya da kredi kartlarından birini seç. Kart seçersen ödeme yöntemi otomatik "Kredi kartı" olur.</li><li>Fiş veya fatura fotoğrafı ekleyebilirsin.</li></ol><p><b>Tekrarlayan gider:</b> Gider sayfasının altındaki <b>Tekrarlayan gider ekle</b> ile kira, internet, abonelik gibi aylık ödemeleri tanımla. Tarih yaklaşınca Ana Sayfa'da çıkar; <b>Ödendi</b>'ye basınca gider kaydolur ve tarih bir ay ilerler. Kendiliğinden kayıt yazılmaz.</p><p><b>Bütçe limiti:</b> Profil > Bütçe limiti'nden toplam ya da kategori için aylık limit koy. Gider girerken %80'e yaklaşırsan uyarılırsın.</p>`)}
   ${sec("6. Kredi kartları",`<ul><li><b>Kart ekle:</b> Gider eklerken Hesap listesinin sonundaki <b>➕ Yeni kredi kartı ekle</b>'ye dokun ya da Profil > Kredi kartı'ndan ekle. Ziraat, Garanti gibi istediğin kadar kart olabilir.</li><li><b>Düzenleme ve silme:</b> Profil > Kredi kartlarım bölümünde her kartın adını, limitini ve son ödeme gününü <b>Düzenle</b> ile değiştirebilir, <b>Sil</b> ile kaldırabilirsin. Üzerinde kayıt olmayan kart tamamen silinir; kayıtlı kart listelerden kalkar, geçmiş kayıtların korunur.</li><li><b>Limit ve son ödeme günü:</b> Profil > Kredi kartı'ndan kartı seçip gir. Ana Sayfa'da borç, doluluk ve kalan gün görünür.</li><li><b>Harcama:</b> Kartla yaptığın alışverişi gider olarak ve o kartı seçerek ekle. Borç artar.</li><li><b>Kart borcunu ödemek:</b> Ana Sayfa'nın altındaki <b>Hesaplar arası transfer / kart borcu ödeme</b>'yi aç. Nereden: Banka, Nereye: kartın. Bu işlem <b>gider sayılmaz</b>, çünkü harcamayı zaten kaydettin; böylece aynı para iki kez gider görünmez.</li></ul>`)}
@@ -562,7 +566,7 @@ const PAGES = {
     return {k,n:d.toLocaleDateString("tr-TR",{month:"long",timeZone:"UTC"}),...totals(S.tx,k+"-01",k+"-31")}});
   const max=Math.max(1,...months.flatMap(x=>[x.gelir,x.gider,x.birikim]));
   const t=txForm("transfer");
-  return {html:`<h1>Bütçe Yönetim KOÇ'u</h1><div class="mut" style="margin:-10px 0 12px">${esc(S.budget.name)}</div><p><button class="alt" data-go="yardim">❓ Nasıl kullanılır?</button></p>
+  return {html:`<h1>Bütçe Yönetim KOÇ'u</h1><div class="mut" style="margin:-10px 0 12px">${esc(S.budget.name)}</div>
   <div class="card hero"><div class="mut">Kullanılabilir bakiye</div><div class="big">${tl(avail)}</div><div class="mut">Kredi kartı borcu: ${tl(debt)}</div></div>
   ${reminders()}${dueList()}${swipe()}<h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
   ${S.goals?.length?`<h2>Hedeflerim</h2>${S.goals.slice(0,3).map(g=>goalCard(g,false)).join("")}`:""}
@@ -580,7 +584,7 @@ const PAGES = {
   const h=holdings(S.tx), a=txForm("birikim_al"), s=txForm("birikim_sat");
   const rows=Object.entries(h).filter(([,x])=>x.qty>0||x.realized).map(([k,x])=>{
     const price=S.prices.find(p=>p.asset_code===k)?.price_try, val=price?price*x.qty:null;
-    return `<div class="card"><div class="row"><b>${ASSET[k][0]}</b><span class="big bir">${num(x.qty)} ${ASSET[k][1]}</span></div>
+    return `<div class="card"><div class="row"><b>${ASSET[k][0]}</b><span class="big bir">${nq(x.qty)} ${ASSET[k][1]}</span></div>
     <div class="mut">Alış maliyeti: ${tl(x.cost)}${val!=null?`<br>Güncel değer: ${tl(val)} · Kâr/zarar: <span class="${val>=x.cost?"gel":"gid"}">${tl(val-x.cost)}</span>`:""}${x.realized?`<br>Satışlardan kâr/zarar: ${tl(x.realized)}`:""}</div>
     <form class="row" data-price="${k}"><input name="price" inputmode="decimal" placeholder="Güncel birim fiyat (TL)" required><button>Güncelle</button></form></div>`}).join("");
   return {html:`<h1>Birikimler</h1>${assetPie()}${rows||'<div class="card mut">Henüz birikim yok.</div>'}
@@ -614,7 +618,7 @@ const PAGES = {
   ${limits(day(new Date()).slice(0,7)).length?`<div class="card">${limitRows(limits(day(new Date()).slice(0,7)))}</div>`:""}
   <h2>Kategoriler</h2><form id="cf" class="card"><select name="kind">${opts([["gider","Gider"],["gelir","Gelir"]])}</select><label>Yeni kategori</label><input name="name" required><label>Üst kategori (alt kategori eklemek için)</label><select name="parent_id"><option value="">Yok</option>${opts(S.cats.filter(c=>!c.archived&&!c.parent_id).map(c=>[c.id,`${c.name} (${c.kind})`]))}</select><p><button>Ekle</button></p></form>
   <details><summary>Kategorileri düzenle</summary><div class="card">${S.cats.filter(c=>!c.archived).map(c=>`<div class="row"><span>${esc(c.name)} <span class="mut">${c.kind}</span></span><span><button class="alt" data-ren="${c.id}">Ad değiştir</button> <button class="alt" data-del="${c.id}">Sil</button></span></div>`).join("")}</div></details>
-  <p><button class="alt" id="theme">Açık / koyu tema</button></p><p><button class="alt" data-go="yardim">❓ Nasıl kullanılır?</button></p><p><button class="alt" id="out">Çıkış yap</button></p><p><a href="#gizlilik" target="_blank">Gizlilik ve aydınlatma metni</a></p><p><button class="alt" id="delacc" style="color:var(--gid)">Hesabımı sil</button></p>`,
+  <p><label><input type="checkbox" id="hidestart" style="width:auto" ${(()=>{try{return localStorage.getItem("gizli_baslat")==="1"?"checked":""}catch{return ""}})()}> Uygulama açılırken tutarları gizle</label></p><p><button class="alt" id="theme">Açık / koyu tema</button></p><p><button class="alt" data-go="yardim">❓ Nasıl kullanılır?</button></p><p><button class="alt" id="out">Çıkış yap</button></p><p><a href="#gizlilik" target="_blank">Gizlilik ve aydınlatma metni</a></p><p><button class="alt" id="delacc" style="color:var(--gid)">Hesabımı sil</button></p>`,
   bind(){
    form("#pf", async ({photo,...v})=>{if(photo?.size) v.avatar_path=await upload(photo,"profil"); must(await db.from("profiles").update(v).eq("id",user.id)); say("Kaydedildi"); await load()});
    form("#op", async v=>{const n=parseNum(v.v); if(!Number.isFinite(n)) throw new Error("Geçerli bir tutar yazın."); must(await db.from("accounts").update({opening_balance:n}).eq("id",v.id)); say("Kaydedildi"); await load()});
@@ -636,6 +640,7 @@ const PAGES = {
    $("#bsel").onchange=e=>{pick(e.target.value); run(load)};
    $("#mode").onchange=e=>run(async()=>{must(await db.from("budgets").update({mode:e.target.value}).eq("id",S.budget.id)); await load()});
    $("#newb").onclick=onboarding;
+   $("#hidestart").onchange=e=>{try{localStorage.setItem("gizli_baslat",e.target.checked?"1":"0")}catch{}; say(e.target.checked?"Uygulama artık tutarlar gizli açılacak.":"Son seçimin hatırlanacak.")};
    $("#theme").onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
    $("#out").onclick=()=>db.auth.signOut();
    $("#delacc").onclick=()=>run(deleteAccount);
@@ -652,7 +657,7 @@ function entry(type,title,extra=""){
   const max=Math.max(1,...months.map(x=>x[1]));
   const change=p?`${a>=p?"▲":"▼"} Geçen aya göre %${Math.round(Math.abs(a-p)/p*100)} ${a>=p?"fazla":"az"}`:"Geçen aydan kayıt yok";
   const pieHtml=pie(isG?"Gelir kaynakları":"Kategori dağılımı", groups.map(([n,v,l])=>[n,v,l.map(t=>`<div class="mut">${day(t.occurred_at).split("-").reverse().join(".")} · ${tl(t.amount_try)} ${esc(t.description)}</div>`).join("")]));
-  const bars=`<h2>Son 6 ay</h2><div class="card"><div class="cols">${months.map(([n,v])=>`<div class="col"><div class="mut" style="font-size:10px">${v?num(Math.round(v/100)/10)+" B":""}</div><div class="pair"><i class="${c}" style="width:70%;max-width:38px;height:${v/max*100}%"></i></div><div class="mut">${n}</div></div>`).join("")}</div></div>`;
+  const bars=`<h2>Son 6 ay</h2><div class="card"><div class="cols">${months.map(([n,v])=>`<div class="col"><div class="mut" style="font-size:10px">${v&&!hidden?num(Math.round(v/100)/10)+" B":""}</div><div class="pair"><i class="${c}" style="width:70%;max-width:38px;height:${v/max*100}%"></i></div><div class="mut">${n}</div></div>`).join("")}</div></div>`;
   let special="";
   if(!isG && groups.length){
     special+=`<h2>En çok harcanan 5</h2><div class="card">${groups.slice(0,5).map(([n,v,l])=>`<div class="hbar"><div class="row" style="border:0;margin:0;padding:0"><span>${icon(l[0])} ${esc(n)}</span><b>${tl(v)}</b></div><div class="bar gid" style="width:${v/groups[0][1]*100}%"></div></div>`).join("")}</div>`;
@@ -683,7 +688,11 @@ function render(){
     const p=(Math.atan2(x,-y)/(2*Math.PI)*100+100)%100, i=d.dataset.ends.split(",").findIndex(v=>p<=+v), el=d.parentElement.querySelectorAll("details")[i];
     if(el){el.open=true; el.scrollIntoView({block:"center",behavior:"smooth"})}});
   document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=()=>{b.disabled=true; run(async()=>{must(await db.rpc("pay_recurring",{rid:b.dataset.pay,due:b.dataset.due})); say("Gider kaydedildi"); await load()})});
-  $("#nav").hidden=false;
+  $("#nav").hidden=false; $("#tools").hidden=false;
+  $("#eye").textContent=hidden?"🙈":"👁"; $("#eye").title=hidden?"Tutarları göster":"Tutarları gizle";
+  $("#eye").onclick=()=>{hidden=!hidden; try{localStorage.setItem("gizli",hidden?"1":"0")}catch{} render()};
+  $("#fab").hidden=!["ana","gecmis"].includes(page);
+  $("#fab").onclick=()=>{page="gider"; render(); document.querySelector("details.add")?.setAttribute("open",""); scrollTo(0,0)};
   $("#nav").innerHTML=[["ana","🏠","Ana Sayfa"],["gelir","💰","Gelir"],["gider","🧾","Gider"],["birikim","🪙","Birikim"],["gecmis","📊","Rapor"],["hedef","🎯","Hedef"],["profil","👤","Profil"]].map(([k,i,l])=>`<button class="${k===page?"on":""}" data-page="${k}"><span>${i}</span>${l}</button>`).join("");
   document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{page=b.dataset.page; render(); scrollTo(0,0)});
 }
