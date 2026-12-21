@@ -59,6 +59,17 @@ main{max-width:1100px}.dash{display:grid;gap:0 14px}@media(min-width:800px){.das
 .sum{border:0;color:#fff;border-radius:20px;padding:20px}.sum.gel{background:linear-gradient(135deg,#2a8a56,#62a86a)}.sum.gid{background:linear-gradient(135deg,#bd5535,#e08860)}.sum .big{font-size:32px}
 details.add>summary{list-style:none;cursor:pointer;background:var(--pri);color:#fff;text-align:center;padding:13px;border-radius:12px;font-weight:600;margin-bottom:10px}
 .hbar{margin:10px 0}.hbar .bar{margin-top:4px}
+.heat{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.heat b{font-size:11px;color:var(--mut);text-align:center;font-weight:500}
+.hc{aspect-ratio:1;border-radius:9px;display:grid;place-items:center;font-size:12px;cursor:pointer;background:var(--line);color:var(--mut)}.hc.today{outline:2px solid var(--pri)}.hc.sel{outline:2px solid var(--tx)}
+.hscale{display:flex;gap:4px;align-items:center;justify-content:center;font-size:12px;margin-top:8px}.hscale i{width:18px;height:12px;border-radius:4px}
+.hero{position:relative;overflow:hidden}.hero:after{content:"";position:absolute;left:0;right:0;bottom:0;height:60%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 200' preserveAspectRatio='none'%3E%3Cpath fill='%23ffffff' fill-opacity='.22' d='M0 120 C240 40 480 200 720 120 C960 40 1200 180 1440 90 L1440 200 L0 200Z'/%3E%3Cpath fill='%23ffffff' fill-opacity='.18' d='M0 150 C300 90 520 210 800 150 C1040 100 1250 190 1440 140 L1440 200 L0 200Z'/%3E%3C/svg%3E") bottom/100% 100% no-repeat;pointer-events:none}.hero>*{position:relative;z-index:1}
+body:before{content:"";position:fixed;left:0;right:0;bottom:0;height:34vh;z-index:-1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 300' preserveAspectRatio='none'%3E%3Cpath fill='%2380b88c' fill-opacity='.18' d='M0 160 C260 60 520 260 800 150 C1060 50 1250 230 1440 120 L1440 300 L0 300Z'/%3E%3Cpath fill='%23e6c26a' fill-opacity='.16' d='M0 210 C300 140 560 290 860 200 C1100 130 1280 260 1440 190 L1440 300 L0 300Z'/%3E%3C/svg%3E") bottom/100% 100% no-repeat;pointer-events:none}
+.sum{position:relative;overflow:hidden}.sum:after{content:"";position:absolute;left:0;right:0;bottom:0;height:55%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 200' preserveAspectRatio='none'%3E%3Cpath fill='%23ffffff' fill-opacity='.22' d='M0 120 C240 40 480 200 720 120 C960 40 1200 180 1440 90 L1440 200 L0 200Z'/%3E%3Cpath fill='%23ffffff' fill-opacity='.18' d='M0 150 C300 90 520 210 800 150 C1040 100 1250 190 1440 140 L1440 200 L0 200Z'/%3E%3C/svg%3E") bottom/100% 100% no-repeat;pointer-events:none}.sum>*{position:relative;z-index:1}
+.swipe{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -14px 10px;padding:2px 14px;scrollbar-width:none}.swipe::-webkit-scrollbar{display:none}
+.swipe>.card{flex:0 0 86%;max-width:380px;scroll-snap-align:center;margin:0}
+.gauge{width:100%;max-width:230px;display:block;margin:0 auto}.gauge text{fill:var(--tx)}
+.confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:11;pointer-events:none;animation:fall 2.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.9}}
 </style>
 </head>
 <body>
@@ -255,7 +266,7 @@ function goalCard(g, edit){
   const fmt = v => ASSET[g.source] ? `${num(v)} ${ASSET[g.source][1]}` : tl(v);
   const pct = Math.min(100, Math.floor(cur/g.target*100));
   return `<div class="card"><div style="display:flex;gap:14px;align-items:center"><div class="ring" style="background:conic-gradient(var(--bir) ${pct}%,var(--line) 0)"><b>%${pct}</b></div>
-  <div><b>${esc(g.name)}</b><div class="mut">${fmt(cur)} / ${fmt(+g.target)}<br>${cur>=g.target?"Hedefe ulaşıldı 🎉":"Kalan "+fmt(g.target-cur)}</div></div></div>
+  <div><b>${esc(g.name)}</b><div class="mut">${fmt(cur)} / ${fmt(+g.target)}<br>${cur>=g.target?"Hedefe ulaşıldı 🎉":"Kalan "+fmt(g.target-cur)}<br>${eta(g,cur)}</div></div></div>
   ${edit&&g.source==="elle"?`<form class="row" data-add="${g.id}"><input name="v" inputmode="decimal" placeholder="Ayrılan tutar (TL)" required><button>Ekle</button></form>`:""}
   ${edit?`<div class="row"><span></span><button class="alt" data-gdel="${g.id}">Hedefi sil</button></div>`:""}</div>`;
 }
@@ -425,6 +436,64 @@ function monthReport(){
    ${lim.length?`<h2>Limitler</h2>${limitRows(lim)}`:""}</div>${goals?`<h2>Hedeflere kalan (bugün itibarıyla)</h2>${goals}`:""}`;
 }
 
+function heatmap(){
+  const today=day(new Date()), [y,m]=today.split("-").map(Number), n=new Date(Date.UTC(y,m,0)).getUTCDate(), first=(new Date(Date.UTC(y,m-1,1)).getUTCDay()+6)%7;
+  const v=[...Array(n)].map((_,i)=>{const d=`${today.slice(0,7)}-${String(i+1).padStart(2,"0")}`; return totals(S.tx,d,d).gider}), max=Math.max(...v);
+  const shade=x=>{ if(!x) return ""; const a=.18+.82*x/max; return `style="background:rgba(205,95,62,${a.toFixed(2)});color:${a>.55?"#fff":"var(--tx)"}"`};
+  const cells=["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"].map(d=>`<b>${d}</b>`).join("")+Array(first).fill("<span></span>").join("")+
+    v.map((x,i)=>`<div class="hc${i+1===+today.slice(8)?" today":""}" ${shade(x)} data-h="${i+1}. gün: ${tl(x)}">${i+1}</div>`).join("");
+  const top=v.indexOf(max);
+  return `<h2>Harcama ısı haritası</h2><div class="card"><div class="heat">${cells}</div>
+   <div class="hscale"><span class="mut">Az</span>${[.2,.45,.7,1].map(a=>`<i style="background:rgba(205,95,62,${a})"></i>`).join("")}<span class="mut">Çok</span></div>
+   <div id="hdet" class="mut" style="text-align:center;margin-top:8px">${max?`En yoğun gün: ${top+1}. gün (${tl(max)}). Ayrıntı için güne dokun.`:"Bu ay henüz harcama yok."}</div></div>`;
+}
+
+// ---------- Yeni grafikler ----------
+function weekdayChart(){
+  const from=day(new Date(Date.now()-89*864e5)), names=["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"], tot=Array(7).fill(0), cnt=Array(7).fill(0);
+  for(let i=0;i<90;i++){const d=day(new Date(Date.now()-i*864e5)); cnt[(new Date(d).getUTCDay()+6)%7]++}
+  S.tx.forEach(t=>{const d=day(t.occurred_at); if(t.type==="gider"&&!t.voided_at&&d>=from) tot[(new Date(d).getUTCDay()+6)%7]+= +t.amount_try});
+  const avg=tot.map((v,i)=>v/cnt[i]), max=Math.max(...avg), top=avg.indexOf(max);
+  if(!max) return "";
+  return `<h2>Hafta günü harcaması</h2><div class="card"><div class="cols" style="height:140px">${avg.map((v,i)=>`<div class="col"><div class="pair"><i class="${i===top?"gid":"bir"}" style="width:70%;max-width:34px;height:${v/max*100}%" title="${tl(v)}"></i></div><div class="mut">${names[i]}</div></div>`).join("")}</div>
+  <div class="mut" style="text-align:center;margin-top:8px">Son 90 günde en çok <b>${["pazartesi","salı","çarşamba","perşembe","cuma","cumartesi","pazar"][top]}</b> günleri harcıyorsun (günlük ortalama ${tl(max)}).</div></div>`;
+}
+function gaugeCard(){
+  const m=totals(S.tx,...range("ay")), rate=m.gelir?Math.max(0,Math.min(100,Math.round(m.birikim/m.gelir*100))):0;
+  const col=rate>=20?"var(--gel)":rate>=10?"#d99a1e":"var(--gid)";
+  return `<div class="card"><b>Tasarruf oranı</b><svg class="gauge" viewBox="0 0 200 120"><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="var(--line)" stroke-width="16" stroke-linecap="round"/>
+  <path d="M20 100 A80 80 0 0 1 180 100" pathLength="100" fill="none" stroke="${col}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${rate} 100"/>
+  <text x="100" y="92" text-anchor="middle" font-size="30" font-weight="700">%${rate}</text></svg>
+  <div class="mut" style="text-align:center">${m.gelir?"Bu ay gelirinin %"+rate+" kadarını biriktirdin. "+(rate>=20?"Harika 🌟":rate>=10?"İyi gidiyor 👍":"Hedef: %20"):"Gelir girince hesaplanır."}</div></div>`;
+}
+function weeklyCard(){
+  const [from,to]=range("hafta"), back=d=>new Date(Date.parse(d)-7*864e5).toISOString().slice(0,10);
+  const now=totals(S.tx,from,to).gider, prev=totals(S.tx,back(from),back(to)).gider, top=Object.entries(spentBy(from,to)).sort((a,b)=>b[1]-a[1])[0];
+  return `<div class="card"><b>Haftalık özet</b><div class="big gid">${tl(now)}</div><div class="mut">Geçen hafta ${tl(prev)}</div><p>${prev?(now>prev?`📈 ${tl(now-prev)} fazla`:`📉 ${tl(prev-now)} az`):"Karşılaştırma için kayıt yok."}${top?`<br>En çok: <b>${esc(catName(top[0]))}</b>`:""}</p></div>`;
+}
+function swipe(){ const tip=summary(); return `<div class="swipe">${weeklyCard()}${gaugeCard()}${tip}</div>`; }
+function eta(g,cur){
+  if(cur>=g.target) return "";
+  if(!Number.isFinite(Date.parse(g.created_at))) return "";
+  const days=Math.max(1,(Date.now()-Date.parse(g.created_at))/864e5), h=S.tx.filter(t=>!t.voided_at&&Date.parse(t.occurred_at)>=Date.parse(g.created_at));
+  const gained = g.source==="elle" ? +g.saved : g.source==="toplam" ? totals(h).birikim : h.reduce((s,t)=>s+(t.asset_code===g.source?(t.type==="birikim_al"?1:-1)*t.quantity:0),0);
+  if(days<7||gained<=0) return "🧭 Tahmin için birkaç hafta veri gerekir.";
+  const end=new Date(Date.now()+(g.target-cur)/(gained/days)*864e5);
+  return end.getFullYear()>new Date().getFullYear()+30?"🧭 Bu hızla çok uzun sürer.":`🧭 Bu hızla tahmini bitiş: <b>${end.toLocaleDateString("tr-TR",{month:"long",year:"numeric"})}</b>`;
+}
+function confetti(){ const c=["#e2704f","#f2a65a","#e8c547","#5fae72","#4f9da6","#a57bb5"];
+  for(let i=0;i<70;i++){const e=document.createElement("i"); e.className="confetti"; e.style.cssText=`left:${Math.random()*100}vw;background:${c[i%6]};animation-delay:${Math.random()*.8}s;transform:rotate(${Math.random()*180}deg)`; document.body.append(e); setTimeout(()=>e.remove(),3800)} }
+function milestones(){
+  (S.goals||[]).forEach(g=>{
+    const h=holdings(S.tx), cur=g.source==="elle"?+g.saved:g.source==="toplam"?Object.values(h).reduce((s,x)=>s+x.cost,0):(h[g.source]?.qty||0);
+    const lvl=[100,75,50].find(x=>cur/g.target*100>=x)||0, k="mil_"+g.id; let old; try{old=localStorage.getItem(k)}catch{}
+    if(old===null||old===undefined){try{localStorage.setItem(k,lvl)}catch{} return}
+    if(lvl>+old){ try{localStorage.setItem(k,lvl)}catch{}
+      const d=document.createElement("div"); d.id="party"; d.innerHTML=`<div class="card"><div class="e">${lvl===100?"🏆":"🎯"}</div><h2>${esc(g.name)}: %${lvl}</h2><p>${lvl===100?"Hedefine ulaştın! Tebrikler 🎉":"Hedefin "+(lvl===50?"yarısına":"dörtte üçüne")+" geldin. Aynen böyle devam!"}</p><button>Devam</button></div>`;
+      document.body.append(d); d.querySelector("button").onclick=()=>d.remove(); confetti(); }
+    else if(lvl<+old){try{localStorage.setItem(k,lvl)}catch{}} });
+}
+
 const PAGES = {
  duzenle(){ const f=txForm(editing.type, editing);
   return {html:`<h1>Kaydı düzenle</h1>${f.html}<button class="alt" id="cancel">Vazgeç</button>`, bind(){f.bind(); $("#cancel").onclick=()=>{editing=null; page="gecmis"; render()}}}; },
@@ -454,10 +523,10 @@ const PAGES = {
   const t=txForm("transfer");
   return {html:`<h1>Bütçe Yönetim KOÇ'u</h1><div class="mut" style="margin:-10px 0 12px">${esc(S.budget.name)}</div>
   <div class="card hero"><div class="mut">Kullanılabilir bakiye</div><div class="big">${tl(avail)}</div><div class="mut">Kredi kartı borcu: ${tl(debt)}</div></div>
-  ${reminders()}${dueList()}${summary()}<h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
+  ${reminders()}${dueList()}${swipe()}<h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
   ${S.goals?.length?`<h2>Hedeflerim</h2>${S.goals.slice(0,3).map(g=>goalCard(g,false)).join("")}`:""}
   <h2>Toplam</h2><div class="grid">${stat("Gelir",tl(all.gelir),"gel")}${stat("Gider",tl(all.gider),"gid")}${stat("Birikim (maliyet)",tl(saved),"bir")}</div>
-  <div class="dash">${sec(weekly())}${cards()}${sec(donut())}${sec(daily())}${sec(compare())}
+  <div class="dash">${sec(weekdayChart())}${cards()}${sec(donut())}${sec(heatmap())}${sec(daily())}${sec(compare())}
 <section><h2>Son 6 ay</h2><div class="card"><div class="cols">${months.map((x,i)=>`<div class="col${i===5?" on":""}" data-m="${esc(x.n)}: <span class=gel>Gelir ${tl(x.gelir)}</span> · <span class=gid>Gider ${tl(x.gider)}</span> · <span class=bir>Birikim ${tl(x.birikim)}</span>"><div class="pair"><i class="gel" style="height:${x.gelir/max*100}%" title="${tl(x.gelir)}"></i><i class="gid" style="height:${x.gider/max*100}%" title="${tl(x.gider)}"></i><i class="bir" style="height:${Math.max(0,x.birikim)/max*100}%"></i></div><div class="mut">${x.n.slice(0,3)}</div></div>`).join("")}</div>
   <div class="legend"><span class="gel">● Gelir</span><span class="gid">● Gider</span><span class="bir">● Birikim</span></div><div id="mdet" class="mut">Ayrıntı için bir aya dokun.</div>
 </div>
@@ -552,11 +621,13 @@ function entry(type,title,extra=""){
 }
 
 function render(){
+  setTimeout(milestones,300);
   const {html,bind}=PAGES[page](); $("#app").innerHTML=html; bind();
   bindRows(); searchBind();
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{page=b.dataset.go; render(); scrollTo(0,0)});
   document.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>{const [y,m]=day(new Date()).split("-").map(Number); reportMonth=new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,7); page="gecmis"; render(); scrollTo(0,0)});
   if($("#rm")) $("#rm").onchange=e=>{reportMonth=e.target.value; render()};
+  document.querySelectorAll(".hc").forEach(c=>c.onclick=()=>{document.querySelectorAll(".hc").forEach(x=>x.classList.toggle("sel",x===c)); $("#hdet").textContent=c.dataset.h});
   document.querySelectorAll(".col").forEach(c=>c.onclick=()=>{document.querySelectorAll(".col").forEach(x=>x.classList.toggle("on",x===c)); $("#mdet").innerHTML=c.dataset.m});
   document.querySelectorAll(".donut").forEach(d=>d.onclick=e=>{const b=d.getBoundingClientRect(), x=e.clientX-b.left-b.width/2, y=e.clientY-b.top-b.height/2;
     const p=(Math.atan2(x,-y)/(2*Math.PI)*100+100)%100, i=d.dataset.ends.split(",").findIndex(v=>p<=+v), el=d.parentElement.querySelectorAll("details")[i];
