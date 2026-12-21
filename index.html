@@ -70,6 +70,7 @@ body:before{content:"";position:fixed;left:0;right:0;bottom:0;height:34vh;z-inde
 .gauge{width:100%;max-width:230px;display:block;margin:0 auto}.gauge text{fill:var(--tx)}
 .confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:11;pointer-events:none;animation:fall 2.6s ease-in forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.9}}
+.card,.dash>section,.bar,.track{max-width:100%}body{overflow-x:hidden}
 </style>
 </head>
 <body>
@@ -347,8 +348,8 @@ function daily(){
   return `<h2>Günlük harcama</h2><div class="card"><div class="days">${v.map((x,i)=>`<i class="${x?"":"zero"}" style="height:${x/max*100}%" title="${i+1}: ${tl(x)}"></i>`).join("")}</div><div class="row mut" style="border:0"><span>1</span><span>${n}</span></div><div class="mut">Günlük ortalama <b>${tl(sum/n)}</b> · En yüksek gün <b>${tl(Math.max(0,...v))}</b></div></div>`;
 }
 function compare(){
-  const a=totals(S.tx,...range("ay")), b=totals(S.tx,...range("gecenay")), max=Math.max(1,a.gelir,a.gider,b.gelir,b.gider);
-  return `<h2>Geçen aya göre</h2><div class="card">${[["💰 Gelir","gelir","gel"],["🧾 Gider","gider","gid"],["🪙 Birikim","birikim","bir"]].map(([l,k,c])=>`<div class="cmp"><b>${l}</b>${[["Bu ay",a[k]],["Geçen ay",b[k]]].map(([n,x],i)=>`<div class="mut">${n}: ${tl(x)}</div><div class="bar ${c}" style="width:${Math.max(0,x)/max*100}%;opacity:${i?.4:1}"></div>`).join("")}</div>`).join("")}</div>`;
+  const a=totals(S.tx,...range("ay")), b=totals(S.tx,...range("gecenay")), max=Math.max(1,a.gelir,a.gider,a.birikim,b.gelir,b.gider,b.birikim);
+  return `<h2>Geçen aya göre</h2><div class="card">${[["💰 Gelir","gelir","gel"],["🧾 Gider","gider","gid"],["🪙 Birikim","birikim","bir"]].map(([l,k,c])=>`<div class="cmp"><b>${l}</b>${[["Bu ay",a[k]],["Geçen ay",b[k]]].map(([n,x],i)=>`<div class="mut">${n}: ${tl(x)}</div><div class="bar ${c}" style="width:${Math.min(100,Math.max(0,x)/max*100)}%;opacity:${i?.4:1}"></div>`).join("")}</div>`).join("")}</div>`;
 }
 function nextDue(d){
   const [y,m,t]=day(new Date()).split("-").map(Number);
