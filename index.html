@@ -56,6 +56,9 @@ main{max-width:1100px}.dash{display:grid;gap:0 14px}@media(min-width:800px){.das
 .hero{background:linear-gradient(135deg,#2f7d55,#6fa866)!important}
 .pair i.gel{background:linear-gradient(#55bd84,#2a8a56)}.pair i.gid,.days i{background:linear-gradient(#ee9474,#cd5f3e)}.days i.zero{background:var(--line)}.pair i.bir{background:linear-gradient(#f0bd48,#c58a14)}
 .grid .card.gel{background:#2a8a56}.grid .card.gid{background:#c65a3a}.grid .card.bir{background:#a8740f}.grid .card,.grid .card *{color:#fff!important}
+.sum{border:0;color:#fff;border-radius:20px;padding:20px}.sum.gel{background:linear-gradient(135deg,#2a8a56,#62a86a)}.sum.gid{background:linear-gradient(135deg,#bd5535,#e08860)}.sum .big{font-size:32px}
+details.add>summary{list-style:none;cursor:pointer;background:var(--pri);color:#fff;text-align:center;padding:13px;border-radius:12px;font-weight:600;margin-bottom:10px}
+.hbar{margin:10px 0}.hbar .bar{margin-top:4px}
 </style>
 </head>
 <body>
@@ -462,7 +465,7 @@ const PAGES = {
   <details><summary>Hesaplar arası transfer / kart borcu ödeme</summary>${t.html}</details>`, bind:t.bind};
  },
  gelir(){ return entry("gelir","Gelirler"); },
- gider(){ const e=entry("gider","Giderler"); return {html:e.html.replace("<h2>Son kayıtlar</h2>",()=>recurringBox()+"<h2>Son kayıtlar</h2>"), bind(){e.bind(); bindRecurring()}}; },
+ gider(){ const e=entry("gider","Giderler",recurringBox()); return {html:e.html, bind(){e.bind(); bindRecurring()}}; },
  birikim(){
   const h=holdings(S.tx), a=txForm("birikim_al"), s=txForm("birikim_sat");
   const rows=Object.entries(h).filter(([,x])=>x.qty>0||x.realized).map(([k,x])=>{
@@ -523,7 +526,30 @@ const PAGES = {
   }};
  }
 };
-function entry(type,title){ const f=txForm(type); return {html:`<h1>${title}</h1>${f.html}<h2>Son kayıtlar</h2>${txList(S.tx.filter(t=>t.type===type).slice(0,30))}`,bind:f.bind}; }
+function entry(type,title,extra=""){
+  const f=txForm(type), isG=type==="gelir", c=isG?"gel":"gid", a=totals(S.tx,...range("ay"))[type], p=totals(S.tx,...range("gecenay"))[type];
+  const [from,to]=range("ay"), o={};
+  S.tx.filter(t=>{const d=day(t.occurred_at); return t.type===type&&!t.voided_at&&d>=from&&d<=to}).forEach(t=>(o[catName(t.category_id)]||=[]).push(t));
+  const groups=Object.entries(o).map(([n,l])=>[n,l.reduce((s,t)=>s+ +t.amount_try,0),l]).sort((x,y)=>y[1]-x[1]);
+  const [y,m]=day(new Date()).split("-").map(Number);
+  const months=[...Array(6)].map((_,i)=>{const d=new Date(Date.UTC(y,m-6+i,1)), k=d.toISOString().slice(0,7); return [d.toLocaleDateString("tr-TR",{month:"short",timeZone:"UTC"}), totals(S.tx,k+"-01",k+"-31")[type]]});
+  const max=Math.max(1,...months.map(x=>x[1]));
+  const change=p?`${a>=p?"▲":"▼"} Geçen aya göre %${Math.round(Math.abs(a-p)/p*100)} ${a>=p?"fazla":"az"}`:"Geçen aydan kayıt yok";
+  const pieHtml=pie(isG?"Gelir kaynakları":"Kategori dağılımı", groups.map(([n,v,l])=>[n,v,l.map(t=>`<div class="mut">${day(t.occurred_at).split("-").reverse().join(".")} · ${tl(t.amount_try)} ${esc(t.description)}</div>`).join("")]));
+  const bars=`<h2>Son 6 ay</h2><div class="card"><div class="cols">${months.map(([n,v])=>`<div class="col"><div class="mut" style="font-size:10px">${v?num(Math.round(v/100)/10)+" B":""}</div><div class="pair"><i class="${c}" style="width:70%;max-width:38px;height:${v/max*100}%"></i></div><div class="mut">${n}</div></div>`).join("")}</div></div>`;
+  let special="";
+  if(!isG && groups.length){
+    special+=`<h2>En çok harcanan 5</h2><div class="card">${groups.slice(0,5).map(([n,v,l])=>`<div class="hbar"><div class="row" style="border:0;margin:0;padding:0"><span>${icon(l[0])} ${esc(n)}</span><b>${tl(v)}</b></div><div class="bar gid" style="width:${v/groups[0][1]*100}%"></div></div>`).join("")}</div>`;
+    const fixed=groups.flatMap(g=>g[2]).filter(t=>(S.recurring||[]).some(x=>x.category_id===t.category_id)||["Kira","Elektrik","Su","Doğalgaz","İnternet","Telefon faturası","Aidat","Kredi taksiti","Araç taksiti","Abonelikler"].includes(catName(t.category_id))).reduce((s,t)=>s+ +t.amount_try,0);
+    special+=`<h2>Sabit ve değişken</h2><div class="card"><div class="track" style="background:#e8c547"><i style="width:${fixed/a*100}%;background:#cd5f3e"></i></div><div class="row"><span><i class="dot" style="background:#cd5f3e"></i>Sabit (fatura, kira, taksit)</span><b>${tl(fixed)}</b></div><div class="row"><span><i class="dot" style="background:#e8c547"></i>Değişken</span><b>${tl(a-fixed)}</b></div></div>`;
+    const lim=limits(day(new Date()).slice(0,7)); if(lim.length) special+=`<h2>Limitler</h2><div class="card">${limitRows(lim)}</div>`;
+  }
+  if(isG){ const spent=totals(S.tx,from,to).gider, pct=a?Math.round(spent/a*100):0;
+    special+=`<h2>Gelirinin ne kadarı gitti?</h2><div class="card"><div style="display:flex;gap:14px;align-items:center"><div class="ring" style="background:conic-gradient(var(--gid) ${Math.min(100,pct)}%,var(--gel) 0)"><b>%${pct}</b></div><div><div>Harcanan <b class="gid">${tl(spent)}</b></div><div>Gelir <b class="gel">${tl(a)}</b></div></div></div></div>`; }
+  return {html:`<h1>${title}</h1><div class="card sum ${c}"><div>Bu ayki ${isG?"gelir":"gider"}</div><div class="big">${tl(a)}</div><div>${change}</div></div>
+   <details class="add"><summary>+ ${isG?"Gelir":"Gider"} ekle</summary>${f.html}</details>
+   <div class="dash">${sec(pieHtml)}${sec(bars)}${isG?sec(special):special.split("<h2>").filter(Boolean).map(x=>sec("<h2>"+x)).join("")}</div>${extra}<h2>Son kayıtlar</h2>${txList(S.tx.filter(t=>t.type===type).slice(0,30))}`,bind:f.bind};
+}
 
 function render(){
   const {html,bind}=PAGES[page](); $("#app").innerHTML=html; bind();
