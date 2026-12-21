@@ -71,6 +71,7 @@ body:before{content:"";position:fixed;left:0;right:0;bottom:0;height:34vh;z-inde
 .confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:11;pointer-events:none;animation:fall 2.6s ease-in forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.9}}
 .card,.dash>section,.bar,.track{max-width:100%}body{overflow-x:hidden}
+.help{padding-top:8px;font-size:15px}.help ul,.help ol{padding-left:20px;margin:6px 0}.help li{margin:6px 0}details.card>summary{cursor:pointer}
 </style>
 </head>
 <body>
@@ -129,7 +130,7 @@ function range(key){
 }
 
 // ---------- Veri ----------
-let recovering=false, editing=null, db, user, S={}, page="ana", filter={p:"ay",from:"",to:""};
+let editingCard=null, recovering=false, editing=null, db, user, S={}, page="ana", filter={p:"ay",from:"",to:""};
 const say = m => { const e=$("#msg"); e.textContent=m; e.style.display="block"; setTimeout(()=>e.style.display="none",4000); };
 const must = ({data,error}) => { if(error) throw error; return data; };
 async function all(table, order){ let out=[];
@@ -148,6 +149,7 @@ async function load(){
   const ci = await db.from("accounts").select("*").eq("budget_id",S.budget.id);
   S.cards = ci.data || [];
   [S.tx,S.cats,S.acc,S.prices] = await Promise.all([all("transactions","occurred_at"),all("categories","name"),all("account_balances","name"),all("asset_prices","priced_at")]);
+  S.acc = S.acc.filter(a=>!S.cards.find(c=>c.id===a.id)?.archived);
   render();
 }
 const run = async fn => { try{ await fn() }catch(e){ say(e.message || "Bir hata oluştu") } };
@@ -401,7 +403,8 @@ function limits(k){ // [ad, harcanan, limit]
 const limitRows = list => list.map(([n,v,l])=>{const p=Math.round(v/l*100), c=p>=100?"var(--gid)":p>=80?"#d99a1e":"var(--gel)";
   return `<div style="margin:8px 0"><b>${p>=100?"🚨":p>=80?"⚠️":"✅"} ${esc(n)}</b> <span class="mut">%${p}</span><div class="track"><i style="width:${Math.min(100,p)}%;background:${c}"></i></div><div class="mut">${tl(v)} / ${tl(l)} · ${v>l?tl(v-l)+" aşıldı":"Kalan "+tl(l-v)}</div></div>`}).join("");
 function reminders(){
-  const today=day(new Date()); let h="";
+  const today=day(new Date()); let h=""; let seen; try{seen=localStorage.getItem("yardim")}catch{}
+  if(!seen) h+=`<div class="card"><div class="row"><span>👋 Hoş geldin! Kısa kullanım rehberine göz atmak ister misin?</span><button data-go="yardim">Aç</button></div></div>`;
   if(!S.tx.some(t=>t.type==="gider"&&!t.voided_at&&day(t.occurred_at)===today))
     h+=`<div class="card"><div class="row"><span>🔔 Bugün henüz harcama girmedin.</span><button data-go="gider">Ekle</button></div></div>`;
   if(+today.slice(8)<=5) h+=`<div class="card"><div class="row"><span>📋 Geçen ayın raporu hazır.</span><button data-report="1">Gör</button></div></div>`;
@@ -495,7 +498,44 @@ function milestones(){
     else if(lvl<+old){try{localStorage.setItem(k,lvl)}catch{}} });
 }
 
+function cardList(){
+  const list=S.acc.filter(a=>a.type==="kredi_karti"); if(!list.length) return `<div class="card mut">Henüz kart yok. Aşağıdan ekleyebilirsin.</div>`;
+  return list.map(a=>{const c=S.cards.find(x=>x.id===a.id)||{};
+    if(editingCard===a.id) return `<form class="card" id="ce"><label>Kart adı</label><input name="name" value="${esc(a.name)}" required>
+      <label>Kart limiti (TL, boş bırakılabilir)</label><input name="limit" inputmode="decimal" value="${c.card_limit?String(+c.card_limit).replace(".",","):""}">
+      <label>Son ödeme günü (1-31, boş bırakılabilir)</label><input name="due" type="number" min="1" max="31" value="${c.due_day||""}">
+      <p><button>Kaydet</button></p><button type="button" class="alt" id="cecancel">Vazgeç</button></form>`;
+    return `<div class="card"><div class="row" style="border:0;margin:0;padding:0"><div><b>💳 ${esc(a.name)}</b><div class="mut">${c.card_limit?"Limit "+tl(c.card_limit):"Limit girilmemiş"} · ${c.due_day?"Son ödeme: ayın "+c.due_day+". günü":"Ödeme günü girilmemiş"}<br>Borç: ${tl(Math.max(0,-a.balance))}</div></div>
+      <div><button class="alt" data-cedit="${a.id}">Düzenle</button> <button class="alt" data-cdel="${a.id}">Sil</button></div></div></div>`}).join("");
+}
+async function removeCard(id){
+  const a=S.acc.find(x=>x.id===id), used=S.tx.some(t=>t.account_id===id||t.to_account_id===id)||(S.recurring||[]).some(x=>x.account_id===id), debt=Math.abs(a.balance)>0.005?`\n\nDikkat: kartta ${tl(-a.balance)} borç görünüyor.`:"";
+  if(!used){ if(!confirm(`${a.name} silinsin mi?`+debt)) return; must(await db.from("accounts").delete().eq("id",id)); }
+  else{ if(!confirm(`${a.name} üzerinde kayıt var. Kart listelerden kaldırılır, geçmiş kayıtların korunur. Devam edilsin mi?`+debt)) return;
+    const {error}=await db.from("accounts").update({archived:true}).eq("id",id); if(error) throw new Error("Bu işlem için 7_kart_duzenle.sql dosyasının çalıştırılması gerekiyor."); }
+  editingCard=null; say("Kart kaldırıldı"); await load();
+}
+
 const PAGES = {
+ yardim(){
+  const sec=(t,body,open)=>`<details class="card" ${open?"open":""}><summary><b>${t}</b></summary><div class="help">${body}</div></details>`;
+  return {html:`<h1>❓ Nasıl kullanılır?</h1><p class="mut">Bütçe Yönetim KOÇ'u; gelirini, giderini, kredi kartlarını, altın ve döviz birikimini tek yerde takip etmeni sağlar. Başlıklara dokunarak aç.</p>
+  ${sec("1. Başlarken",`<ol><li><b>Kayıt ol:</b> e-posta, en az 8 karakterlik şifre, ad ve soyad yaz; aydınlatma metnini okuduğunu işaretle.</li><li><b>Kullanım amacını seç:</b> Aile / Kişisel Bütçe ya da Şirket / İşletme. Bütçene bir ad ver (ör. Ev Bütçem). Bu seçimi sonra Profil'den değiştirebilirsin.</li><li><b>Açılış bakiyelerini gir:</b> Profil > Hesap açılış bakiyeleri bölümünden elindeki nakdi ve bankadaki parayı yaz. Kredi kartı borcun varsa eksi (−) yaz. Bunu yapmazsan bakiye sıfırdan başlar.</li></ol><p>Her bütçede hazır üç hesap bulunur: <b>Nakit</b>, <b>Banka</b>, <b>Kredi Kartı</b>.</p>`,true)}
+  ${sec("2. Alt menü",`<ul><li>🏠 <b>Ana Sayfa:</b> genel durum</li><li>💰 <b>Gelir:</b> gelir ekle, gelir grafikleri</li><li>🧾 <b>Gider:</b> gider ekle, tekrarlayan giderler, harcama grafikleri</li><li>🪙 <b>Birikim:</b> altın, döviz ve diğer birikimler</li><li>📊 <b>Rapor:</b> arama, aylık değerlendirme, geçmiş</li><li>🎯 <b>Hedef:</b> birikim hedeflerin</li><li>👤 <b>Profil:</b> ayarlar, kartlar, kategoriler, limitler</li></ul>`)}
+  ${sec("3. Ana Sayfa",`<ul><li><b>Kullanılabilir bakiye:</b> nakit ve bankadaki paran. Kredi kartı borcu ayrıca altında yazar.</li><li><b>Hatırlatmalar:</b> bugün harcama girmediysen, ayın ilk günlerinde geçen ayın raporu hazırsa, bütçe limitinin %80'ine yaklaştıysan uyarı çıkar.</li><li><b>Yaklaşan ödemeler:</b> 7 gün içindeki tekrarlayan giderler. Ödeyince <b>Ödendi</b>'ye bas.</li><li><b>Kaydırmalı kartlar:</b> sağa kaydır; haftalık özet, tasarruf oranı ve günün ipucu.</li><li><b>Bu ay / Toplam:</b> yeşil gelir, kırmızı gider, sarı birikim. Oklar geçen aya göre değişimi gösterir.</li><li><b>Hedeflerim:</b> ilk üç hedefin yüzdesi.</li><li><b>Grafikler:</b> kredi kartı doluluğu, harcama halkası, ısı haritası (güne dokun), günlük harcama, geçen aya göre, hafta günü, son 6 ay ve bakiye çizgisi.</li></ul>`)}
+  ${sec("4. Gelir ekleme",`<ol><li>Gelir sayfasında <b>+ Gelir ekle</b>'ye dokun.</li><li>Kategori (maaş, kira geliri vb.), tutar, hesap, tarih-saat ve istersen açıklama yaz. Tarih ve saat otomatik gelir, değiştirebilirsin.</li><li>Dövizle gelir aldıysan para birimini seç ve <b>kuru</b> yaz (1 birim = kaç TL). TL karşılığı hesaplanır.</li><li>İstersen fiş veya belge ekle (en fazla 5 MB). Kayıt listesinde <b>Fiş</b> düğmesiyle açılır.</li></ol>`)}
+  ${sec("5. Gider ekleme ve tekrarlayan giderler",`<ol><li>Gider sayfasında <b>+ Gider ekle</b>'ye dokun, kategori ve tutarı gir.</li><li><b>Hesap</b> olarak Nakit, Banka ya da kredi kartlarından birini seç. Kart seçersen ödeme yöntemi otomatik "Kredi kartı" olur.</li><li>Fiş veya fatura fotoğrafı ekleyebilirsin.</li></ol><p><b>Tekrarlayan gider:</b> Gider sayfasının altındaki <b>Tekrarlayan gider ekle</b> ile kira, internet, abonelik gibi aylık ödemeleri tanımla. Tarih yaklaşınca Ana Sayfa'da çıkar; <b>Ödendi</b>'ye basınca gider kaydolur ve tarih bir ay ilerler. Kendiliğinden kayıt yazılmaz.</p><p><b>Bütçe limiti:</b> Profil > Bütçe limiti'nden toplam ya da kategori için aylık limit koy. Gider girerken %80'e yaklaşırsan uyarılırsın.</p>`)}
+  ${sec("6. Kredi kartları",`<ul><li><b>Kart ekle:</b> Gider eklerken Hesap listesinin sonundaki <b>➕ Yeni kredi kartı ekle</b>'ye dokun ya da Profil > Kredi kartı'ndan ekle. Ziraat, Garanti gibi istediğin kadar kart olabilir.</li><li><b>Düzenleme ve silme:</b> Profil > Kredi kartlarım bölümünde her kartın adını, limitini ve son ödeme gününü <b>Düzenle</b> ile değiştirebilir, <b>Sil</b> ile kaldırabilirsin. Üzerinde kayıt olmayan kart tamamen silinir; kayıtlı kart listelerden kalkar, geçmiş kayıtların korunur.</li><li><b>Limit ve son ödeme günü:</b> Profil > Kredi kartı'ndan kartı seçip gir. Ana Sayfa'da borç, doluluk ve kalan gün görünür.</li><li><b>Harcama:</b> Kartla yaptığın alışverişi gider olarak ve o kartı seçerek ekle. Borç artar.</li><li><b>Kart borcunu ödemek:</b> Ana Sayfa'nın altındaki <b>Hesaplar arası transfer / kart borcu ödeme</b>'yi aç. Nereden: Banka, Nereye: kartın. Bu işlem <b>gider sayılmaz</b>, çünkü harcamayı zaten kaydettin; böylece aynı para iki kez gider görünmez.</li></ul>`)}
+  ${sec("7. Birikim (altın, döviz ve diğerleri)",`<ul><li><b>Birikim al:</b> Birikim sayfasında türü (gram altın, dolar, euro vb.), miktarı ve ödediğin TL'yi yaz. <i>Örnek: 5 gram altın, 25.000 TL.</i> Birikimde 5 gram görünür, bankandan 25.000 TL düşer.</li><li><b>Birikim gider değildir:</b> Para harcanmaz, şekil değiştirir. Bu yüzden Gider'de değil, Birikim kutusunda görünür.</li><li><b>Sat / bozdur:</b> Eldekinden fazlasını satamazsın. Satış gelir sayılmaz; TL hesabına geri döner.</li><li><b>Güncel değer:</b> Her birikimin altındaki kutuya güncel birim fiyatı elle yaz; kâr/zarar hesaplanır. Yazmazsan alış maliyetin görünür.</li><li>Birikim alınca kutlama mesajı ve bir söz çıkar 🎉</li></ul>`)}
+  ${sec("8. Hedefler",`<ol><li>Hedef sayfasında ad ver, takip şeklini seç ve hedef miktarı <b>yalnızca rakamla</b> yaz (ör. 100).</li><li><b>Takip şekli:</b> "Ayırdığım tutarı kendim ekleyeceğim" (tatil, araba gibi TL hedefleri), "Tüm birikimlerim" ya da belirli bir yatırım (ör. gram altın).</li><li>Elle takipte hedef kartındaki kutuya ayırdığın tutarı yazıp <b>Ekle</b>'ye bas.</li><li>Halka yüzdeyi, altındaki yazı kalanı gösterir. Birkaç haftalık veri olunca <b>tahmini bitiş tarihi</b> çıkar.</li><li>%50, %75 ve %100'e ulaşınca konfetili kutlama gelir.</li></ol>`)}
+  ${sec("9. Rapor sayfası",`<ul><li><b>Arama:</b> en üstteki kutuya kategori, tutar ya da açıklama yaz.</li><li><b>Aylık değerlendirme / ay sonu raporu:</b> listeden ay seç; gelir, gider, birikim, önceki ayla fark, en çok harcanan 3 kalem ve limitler görünür.</li><li><b>Seçili döneme göre:</b> bugün, bu hafta, bu ay, son 3 ay, bu yıl, özel tarih aralığı gibi filtreler.</li><li><b>Fatura karşılaştırması:</b> elektrik, su, doğalgaz vb. her ay ve geçen yılın aynı ayı.</li><li><b>Altın, döviz geçmişi:</b> hangi tarihte ne kadar aldığın ve maliyeti.</li></ul>`)}
+  ${sec("10. Kaydı düzenleme ve iptal",`<ul><li>Kayıtların yanındaki <b>Düzenle</b> ile tutarı, tarihi, kategoriyi değiştirebilirsin. Eski kayıt iptal edilip yenisi yazılır; geçmiş korunur.</li><li><b>İptal</b> kaydı silmez, üstü çizili kalır ve hesaplara katılmaz.</li><li>Hatalı girdiysen iptal edip doğrusunu ekleyebilirsin.</li></ul>`)}
+  ${sec("11. Profil ve ayarlar",`<ul><li>Ad, soyad ve profil fotoğrafı.</li><li>Birden fazla bütçe oluşturup arasında geçiş yapabilirsin; her bütçe ayrıdır.</li><li>Kategori ekleme, alt kategori (üst kategori seçerek), ad değiştirme ve silme. Silinen kategorinin eski kayıtları korunur.</li><li>Açık / koyu tema, çıkış yapma.</li><li><b>Hesabımı sil:</b> tüm kayıtların kalıcı silinir, geri getirilemez.</li><li>Gizlilik ve aydınlatma metni de buradadır.</li></ul>`)}
+  ${sec("12. Uygulamayı ana ekrana ekleme",`<p>Chrome'da uygulamanın adresini aç, sağ üstteki <b>⋮</b> menüsünden <b>Yükle ve kısayol oluştur</b>'a dokun. Simge ana ekranında görünür.</p>`)}
+  ${sec("13. Sık sorulanlar",`<ul><li><b>Verilerimi başkası görür mü?</b> Hayır, her kullanıcı yalnızca kendi kayıtlarını görür. Uygulama yöneticisi teknik bakım için erişebilir.</li><li><b>Şifremi unuttum:</b> Giriş ekranındaki <b>Şifremi unuttum</b> ile e-posta adresine bağlantı gelir. Gelmezse spam klasörüne bak.</li><li><b>Bakiyem neden eksi?</b> Açılış bakiyeni girmemiş olabilirsin (Profil).</li><li><b>Harcama grafikleri neden boş?</b> Kayıt girdikçe dolar.</li><li><b>Kaydım görünmüyor:</b> Sayfayı yenile; Rapor'daki dönem filtresini kontrol et.</li></ul>`)}
+  ${sec("14. Düzenli kullanım önerisi",`<p>Her akşam 1 dakika ayırıp günün giderlerini gir. Ayın başında önceki ay raporuna bak, limit koy, hedeflerine ayırdığın tutarı ekle. Birikimini aldığın gün kaydet.</p>`)}`,
+  bind(){ try{localStorage.setItem("yardim","1")}catch{} }};
+ },
  duzenle(){ const f=txForm(editing.type, editing);
   return {html:`<h1>Kaydı düzenle</h1>${f.html}<button class="alt" id="cancel">Vazgeç</button>`, bind(){f.bind(); $("#cancel").onclick=()=>{editing=null; page="gecmis"; render()}}}; },
  hedef(){
@@ -522,7 +562,7 @@ const PAGES = {
     return {k,n:d.toLocaleDateString("tr-TR",{month:"long",timeZone:"UTC"}),...totals(S.tx,k+"-01",k+"-31")}});
   const max=Math.max(1,...months.flatMap(x=>[x.gelir,x.gider,x.birikim]));
   const t=txForm("transfer");
-  return {html:`<h1>Bütçe Yönetim KOÇ'u</h1><div class="mut" style="margin:-10px 0 12px">${esc(S.budget.name)}</div>
+  return {html:`<h1>Bütçe Yönetim KOÇ'u</h1><div class="mut" style="margin:-10px 0 12px">${esc(S.budget.name)}</div><p><button class="alt" data-go="yardim">❓ Nasıl kullanılır?</button></p>
   <div class="card hero"><div class="mut">Kullanılabilir bakiye</div><div class="big">${tl(avail)}</div><div class="mut">Kredi kartı borcu: ${tl(debt)}</div></div>
   ${reminders()}${dueList()}${swipe()}<h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
   ${S.goals?.length?`<h2>Hedeflerim</h2>${S.goals.slice(0,3).map(g=>goalCard(g,false)).join("")}`:""}
@@ -566,7 +606,7 @@ const PAGES = {
    <label>Kullanım modu</label><select id="mode">${opts([["aile","Aile / Kişisel"],["sirket","Şirket / İşletme"]],S.budget.mode)}</select>
    <p><button class="alt" id="newb">Yeni bütçe oluştur</button></p></div>
   <h2>Hesap açılış bakiyeleri</h2><form id="op" class="card"><select name="id">${accOpts()}</select><label>Açılış bakiyesi (kart borcu için eksi yazın)</label><input name="v" inputmode="decimal" required><p><button>Kaydet</button></p></form>
-  <h2>Kredi kartı</h2><form id="kf" class="card"><label>Kart</label><select name="id">${opts(S.acc.filter(a=>a.type==="kredi_karti").map(a=>[a.id,a.name]))}</select>
+  <h2>Kredi kartlarım</h2>${cardList()}<h2>Kart limiti ve ödeme günü</h2><form id="kf" class="card"><label>Kart</label><select name="id">${opts(S.acc.filter(a=>a.type==="kredi_karti").map(a=>[a.id,a.name]))}</select>
   <label>Kart limiti (TL)</label><input name="limit" inputmode="decimal" required><label>Son ödeme günü (ayın kaçı)</label><input name="due" type="number" min="1" max="31" required><p><button>Kaydet</button></p></form>
   <form id="nk" class="card"><label>Yeni kart ekle</label><input name="name" placeholder="Ör. Bonus kart" required><p><button class="alt">Kart ekle</button></p></form>
   <h2>Bütçe limiti (aylık)</h2><form id="lf" class="card"><label>Ne için?</label><select name="id"><option value="">Toplam harcama</option>${opts(S.cats.filter(c=>c.kind==="gider"&&!c.archived).map(c=>[c.id,fullCat(c)]))}</select>
@@ -574,12 +614,18 @@ const PAGES = {
   ${limits(day(new Date()).slice(0,7)).length?`<div class="card">${limitRows(limits(day(new Date()).slice(0,7)))}</div>`:""}
   <h2>Kategoriler</h2><form id="cf" class="card"><select name="kind">${opts([["gider","Gider"],["gelir","Gelir"]])}</select><label>Yeni kategori</label><input name="name" required><label>Üst kategori (alt kategori eklemek için)</label><select name="parent_id"><option value="">Yok</option>${opts(S.cats.filter(c=>!c.archived&&!c.parent_id).map(c=>[c.id,`${c.name} (${c.kind})`]))}</select><p><button>Ekle</button></p></form>
   <details><summary>Kategorileri düzenle</summary><div class="card">${S.cats.filter(c=>!c.archived).map(c=>`<div class="row"><span>${esc(c.name)} <span class="mut">${c.kind}</span></span><span><button class="alt" data-ren="${c.id}">Ad değiştir</button> <button class="alt" data-del="${c.id}">Sil</button></span></div>`).join("")}</div></details>
-  <p><button class="alt" id="theme">Açık / koyu tema</button></p><p><button class="alt" id="out">Çıkış yap</button></p><p><a href="#gizlilik" target="_blank">Gizlilik ve aydınlatma metni</a></p><p><button class="alt" id="delacc" style="color:var(--gid)">Hesabımı sil</button></p>`,
+  <p><button class="alt" id="theme">Açık / koyu tema</button></p><p><button class="alt" data-go="yardim">❓ Nasıl kullanılır?</button></p><p><button class="alt" id="out">Çıkış yap</button></p><p><a href="#gizlilik" target="_blank">Gizlilik ve aydınlatma metni</a></p><p><button class="alt" id="delacc" style="color:var(--gid)">Hesabımı sil</button></p>`,
   bind(){
    form("#pf", async ({photo,...v})=>{if(photo?.size) v.avatar_path=await upload(photo,"profil"); must(await db.from("profiles").update(v).eq("id",user.id)); say("Kaydedildi"); await load()});
    form("#op", async v=>{const n=parseNum(v.v); if(!Number.isFinite(n)) throw new Error("Geçerli bir tutar yazın."); must(await db.from("accounts").update({opening_balance:n}).eq("id",v.id)); say("Kaydedildi"); await load()});
    form("#lf", async v=>{const n=parseNum(v.v); if(!(n>=0)) throw new Error("Geçerli bir tutar yazın.");
      must(await db.from(v.id?"categories":"budgets").update({monthly_limit:n||null}).eq("id",v.id||S.budget.id)); say("Limit kaydedildi"); await load()});
+   document.querySelectorAll("[data-cedit]").forEach(b=>b.onclick=()=>{editingCard=b.dataset.cedit; render()});
+   document.querySelectorAll("[data-cdel]").forEach(b=>b.onclick=()=>run(()=>removeCard(b.dataset.cdel)));
+   if($("#cecancel")) $("#cecancel").onclick=()=>{editingCard=null; render()};
+   if($("#ce")) form("#ce", async v=>{const l=v.limit.trim()?parseNum(v.limit):null, d=v.due?+v.due:null;
+     if(l!==null&&!(l>0)) throw new Error("Limit sıfırdan büyük olmalı."); if(d!==null&&!(d>=1&&d<=31)) throw new Error("Gün 1 ile 31 arasında olmalı.");
+     must(await db.from("accounts").update({name:v.name.trim(),card_limit:l,due_day:d}).eq("id",editingCard)); editingCard=null; say("Kart güncellendi"); await load()});
    form("#kf", async v=>{const l=parseNum(v.limit); if(!(l>0)) throw new Error("Limit sıfırdan büyük olmalı."); must(await db.from("accounts").update({card_limit:l,due_day:+v.due}).eq("id",v.id)); say("Kaydedildi"); await load()});
    form("#nk", async v=>{must(await db.from("accounts").insert({budget_id:S.budget.id,name:v.name,type:"kredi_karti"})); say("Kart eklendi"); await load()});
    form("#cf", async v=>{const up=S.cats.find(c=>c.id===v.parent_id); must(await db.from("categories").insert({...v,parent_id:up?.id||null,kind:up?.kind||v.kind,budget_id:S.budget.id})); await load()});
