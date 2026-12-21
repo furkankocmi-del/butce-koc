@@ -232,8 +232,8 @@ function txForm(type, old){
    <label>Para birimi</label><select name="currency">${opts([["TRY","TL ₺"],["USD","Dolar $"],["EUR","Euro €"],["GBP","Sterlin £"]])}</select>`:""}
   <label>${asset?(type==="birikim_al"?"Ödenen TL":"Alınan TL"):"Tutar"}</label><input name="amount" inputmode="decimal" required>
   ${type==="gelir"||type==="gider"?`<label>Döviz seçtiyseniz kur (1 birim = kaç TL)</label><input name="rate" inputmode="decimal">`:""}
-  <label>${type==="transfer"?"Nereden":"Hesap"}</label><select name="account_id">${accOpts(type==="gider")}</select>
-  ${type==="transfer"?`<label>Nereye (kredi kartı borcu ödemek için kartı seçin)</label><select name="to_account_id">${accOpts()}</select>`:""}
+  <label>${type==="transfer"?"Nereden":"Hesap"}</label><select name="account_id" data-newcard>${accOpts(type==="gider")}${type==="gider"?`<option value="__new">➕ Yeni kredi kartı ekle</option>`:""}</select>
+  ${type==="transfer"?`<label>Nereye (kredi kartı borcu ödemek için kartı seçin)</label><select name="to_account_id" data-newcard>${accOpts()}<option value="__new">➕ Yeni kredi kartı ekle</option></select>`:""}
   ${type==="gider"?`<label>Ödeme yöntemi</label><select name="payment_method">${opts(["Nakit","Banka kartı","Kredi kartı","Havale/EFT"].map(x=>[x,x]))}</select>`:""}
   <label>Tarih ve saat (Türkiye)</label><input name="at" type="datetime-local" value="${nowLocal()}" required>
   <label>Açıklama</label><input name="description">
@@ -251,7 +251,7 @@ function txForm(type, old){
     const document_path = v.doc?.size ? await upload(v.doc,key) : old?.document_path || null;
     const row={budget_id:S.budget.id,client_key:key,type,document_path,account_id:v.account_id,
       to_account_id:v.to_account_id||null,category_id:v.category_id||null,asset_code:v.asset_code||null,quantity:q,
-      amount_try:Math.round(amt*rate*100)/100,currency:cur,original_amount:cur==="TRY"?null:amt,payment_method:v.payment_method||null,
+      amount_try:Math.round(amt*rate*100)/100,currency:cur,original_amount:cur==="TRY"?null:amt,payment_method:S.acc.find(a=>a.id===v.account_id)?.type==="kredi_karti"?"Kredi kartı":v.payment_method||null,
       description:v.description,occurred_at:new Date(v.at+":00+03:00").toISOString()};
     const {error} = old ? await db.rpc("replace_transaction",{tx:old.id,n:row}) : await db.from("transactions").insert(row);
     if(error && error.code!=="23505") throw error;
@@ -625,6 +625,9 @@ function render(){
   setTimeout(milestones,300);
   const {html,bind}=PAGES[page](); $("#app").innerHTML=html; bind();
   bindRows(); searchBind();
+  document.querySelectorAll("select[data-newcard]").forEach(sel=>{ const prev=sel.value; sel.onchange=()=>{ if(sel.value!=="__new"){return}
+    const name=prompt("Kartın adı (ör. Ziraat Kredi Kartı, Garanti Bonus)")?.trim(); if(!name){sel.selectedIndex=0; return}
+    run(async()=>{ must(await db.from("accounts").insert({budget_id:S.budget.id,name,type:"kredi_karti"})); say("Kart eklendi. Limit ve son ödeme gününü Profil sayfasından girebilirsin."); await load(); }); }; });
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{page=b.dataset.go; render(); scrollTo(0,0)});
   document.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>{const [y,m]=day(new Date()).split("-").map(Number); reportMonth=new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,7); page="gecmis"; render(); scrollTo(0,0)});
   if($("#rm")) $("#rm").onchange=e=>{reportMonth=e.target.value; render()};
