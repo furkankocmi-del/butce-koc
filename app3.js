@@ -64,7 +64,7 @@ function nextDue(d){
 }
 const BANKS={ziraat:["#c8102e","#7a0a1c"],garanti:["#1f9d55","#0b5a31"],kuveyt:["#0f6b5c","#093f37"],other:["#3b4a63","#1c2638"]};
 const bankKey=a=>{const n=(a.name||"").toLocaleLowerCase("tr"); return a.color&&BANKS[a.color]?a.color: n.includes("ziraat")?"ziraat": n.includes("garanti")?"garanti": n.includes("kuveyt")?"kuveyt":"other"};
-const holderOf=a=>a.holder||({ziraat:"FURKAN KOÇ",kuveyt:"FURKAN KOÇ",garanti:"BÜŞRA KOÇ"})[bankKey(a)]||"";
+const holderOf=a=>(a.holder||`${S.profile?.first_name||""} ${S.profile?.last_name||""}`).trim().toLocaleUpperCase("tr");
 function plastic(a,kind,body){ const c=BANKS[bankKey(a)];
   return `<div class="plastic" data-acc="${a.id}" style="background:linear-gradient(135deg,${c[0]},${c[1]})"><div class="pt"><b>${esc(a.name)}</b><span>${kind}</span></div><div class="chip"></div>${body}<div class="ph">${esc(holderOf(a))}</div></div>`; }
 function cards(){
