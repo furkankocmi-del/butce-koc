@@ -21,8 +21,8 @@ function txForm(type, old){
    <label>Para birimi</label><select name="currency">${opts([["TRY","TL ₺"],["USD","Dolar $"],["EUR","Euro €"],["GBP","Sterlin £"]])}</select>`:""}
   <label>${asset?(type==="birikim_al"?"Ödenen TL":"Alınan TL"):"Tutar"}</label><input name="amount" inputmode="decimal" required>
   ${type==="gelir"||type==="gider"?`<label>Döviz seçtiyseniz kur (1 birim = kaç TL)</label><input name="rate" inputmode="decimal">`:""}
-  <label>${type==="transfer"?"Nereden":"Hesap"}</label><select name="account_id" data-newcard>${accOpts(type==="gider")}${type==="gider"?`<option value="__new">➕ Yeni kredi kartı ekle</option>`:""}</select>
-  ${type==="transfer"?`<label>Nereye (kredi kartı borcu ödemek için kartı seçin)</label><select name="to_account_id" data-newcard>${accOpts()}<option value="__new">➕ Yeni kredi kartı ekle</option></select>`:""}
+  <label>${type==="transfer"?"Nereden":"Hesap"}</label><select name="account_id" data-newcard>${accOpts(type==="gider")}${type==="gider"?`<option value="__new">➕ Yeni kredi kartı ekle</option>`:""}<option value="__newbank">➕ Yeni banka kartı / hesap ekle</option></select>
+  ${type==="transfer"?`<label>Nereye (kredi kartı borcu ödemek için kartı seçin)</label><select name="to_account_id" data-newcard>${accOpts()}<option value="__new">➕ Yeni kredi kartı ekle</option><option value="__newbank">➕ Yeni banka kartı / hesap ekle</option></select>`:""}
   ${type==="gider"?`<label>Ödeme yöntemi</label><select name="payment_method">${opts(["Nakit","Banka kartı","Kredi kartı","Havale/EFT"].map(x=>[x,x]))}</select>`:""}
   <label>Tarih ve saat (Türkiye)</label><input name="at" type="datetime-local" value="${nowLocal()}" required>
   <label>Açıklama</label><input name="description">

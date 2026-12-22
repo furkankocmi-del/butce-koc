@@ -56,7 +56,7 @@ Object.assign(PAGES,{
   const t=txForm("transfer");
   return {html:`<h1>Bütçe Yönetim KOÇ'u</h1><div class="mut" style="margin:-10px 0 12px">${esc(S.budget.name)}</div>
   <div class="card hero"><div class="mut">Kullanılabilir bakiye</div><div class="big">${tl(avail)}</div><div class="mut">Kredi kartı borcu: ${tl(debt)}</div></div>
-  ${reminders()}${savingsCard(true)}${debtCard()}${dueList()}${swipe()}<h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
+  ${accountsCard()}${reminders()}${savingsCard(true)}${debtCard()}${dueList()}${swipe()}<h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
   ${S.goals?.length?`<h2>Hedeflerim</h2>${S.goals.slice(0,3).map(g=>goalCard(g,false)).join("")}`:""}
   <h2>Toplam</h2><div class="grid">${stat("Gelir",tl(all.gelir),"gel")}${stat("Gider",tl(all.gider),"gid")}${stat("Birikim (maliyet)",tl(saved),"bir")}</div>
   <div class="dash">${sec(weekdayChart())}${cards()}${sec(donut())}${sec(heatmap())}${sec(daily())}${sec(compare())}
@@ -98,7 +98,7 @@ Object.assign(PAGES,{
    <label>Kullanım modu</label><select id="mode">${opts([["aile","Aile / Kişisel"],["sirket","Şirket / İşletme"]],S.budget.mode)}</select>
    <p><button class="alt" id="newb">Yeni bütçe oluştur</button></p></div>
   <h2>Hesap açılış bakiyeleri</h2><form id="op" class="card"><select name="id">${accOpts()}</select><label>Açılış bakiyesi (kart borcu için eksi yazın)</label><input name="v" inputmode="decimal" required><p><button>Kaydet</button></p></form>
-  <h2>Kredi kartlarım</h2>${cardList()}<h2>Kart limiti ve ödeme günü</h2><form id="kf" class="card"><label>Kart</label><select name="id">${opts(S.acc.filter(a=>a.type==="kredi_karti").map(a=>[a.id,a.name]))}</select>
+  <h2>Hesaplarım ve banka kartlarım</h2>${accountList()}<h2>Kredi kartlarım</h2>${cardList()}<h2>Kart limiti ve ödeme günü</h2><form id="kf" class="card"><label>Kart</label><select name="id">${opts(S.acc.filter(a=>a.type==="kredi_karti").map(a=>[a.id,a.name]))}</select>
   <label>Kart limiti (TL)</label><input name="limit" inputmode="decimal" required><label>Son ödeme günü (ayın kaçı)</label><input name="due" type="number" min="1" max="31" required><p><button>Kaydet</button></p></form>
   <form id="nk" class="card"><label>Yeni kart ekle</label><input name="name" placeholder="Ör. Bonus kart" required><p><button class="alt">Kart ekle</button></p></form>
   <h2>Bütçe limiti (aylık)</h2><form id="lf" class="card"><label>Ne için?</label><select name="id"><option value="">Toplam harcama</option>${opts(S.cats.filter(c=>c.kind==="gider"&&!c.archived).map(c=>[c.id,fullCat(c)]))}</select>
@@ -113,6 +113,10 @@ Object.assign(PAGES,{
    form("#lf", async v=>{const n=parseNum(v.v); if(!(n>=0)) throw new Error("Geçerli bir tutar yazın.");
      must(await db.from(v.id?"categories":"budgets").update({monthly_limit:n||null}).eq("id",v.id||S.budget.id)); say("Limit kaydedildi"); await load()});
    document.querySelectorAll("[data-cedit]").forEach(b=>b.onclick=()=>{editingCard=b.dataset.cedit; render()});
+   document.querySelectorAll("[data-cbank]").forEach(b=>b.onclick=()=>{const a=S.acc.find(x=>x.id===b.dataset.cbank); if(confirm(`${a.name} kredi kartı değil, banka kartı / hesabı olarak değiştirilsin mi? İçindeki para Kullanılabilir bakiyene eklenir.`)) run(async()=>{must(await db.from("accounts").update({type:"banka"}).eq("id",a.id)); say("Banka kartı olarak değiştirildi"); await load()})});
+   form("#na", async v=>{must(await db.from("accounts").insert({budget_id:S.budget.id,name:v.name.trim(),type:v.type})); say("Hesap eklendi"); await load()});
+   document.querySelectorAll("[data-aren]").forEach(b=>b.onclick=()=>{const a=S.acc.find(x=>x.id===b.dataset.aren), n=prompt("Yeni ad",a.name)?.trim(); if(n) run(async()=>{must(await db.from("accounts").update({name:n}).eq("id",a.id)); say("Ad güncellendi"); await load()})});
+   document.querySelectorAll("[data-adel]").forEach(b=>b.onclick=()=>run(()=>removeCard(b.dataset.adel)));
    document.querySelectorAll("[data-cdel]").forEach(b=>b.onclick=()=>run(()=>removeCard(b.dataset.cdel)));
    if($("#cecancel")) $("#cecancel").onclick=()=>{editingCard=null; render()};
    if($("#ce")) form("#ce", async v=>{const l=v.limit.trim()?parseNum(v.limit):null, d=v.due?+v.due:null;

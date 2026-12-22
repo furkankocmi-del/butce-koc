@@ -27,9 +27,10 @@ function render(){
   setTimeout(milestones,300);
   const {html,bind}=PAGES[page](); $("#app").innerHTML=html; bind();
   bindRows(); searchBind();
-  document.querySelectorAll("select[data-newcard]").forEach(sel=>{ const prev=sel.value; sel.onchange=()=>{ if(sel.value!=="__new"){return}
-    const name=prompt("Kartın adı (ör. Ziraat Kredi Kartı, Garanti Bonus)")?.trim(); if(!name){sel.selectedIndex=0; return}
-    run(async()=>{ must(await db.from("accounts").insert({budget_id:S.budget.id,name,type:"kredi_karti"})); say("Kart eklendi. Limit ve son ödeme gününü Profil sayfasından girebilirsin."); await load(); }); }; });
+  document.querySelectorAll("select[data-newcard]").forEach(sel=>{ const prev=sel.value; sel.onchange=()=>{ if(sel.value!=="__new"&&sel.value!=="__newbank"){return}
+    const bank=sel.value==="__newbank";
+    const name=prompt(bank?"Hesabın veya banka kartının adı (ör. Ziraat banka kartı, Garanti vadesiz)":"Kartın adı (ör. Ziraat Kredi Kartı, Garanti Bonus)")?.trim(); if(!name){sel.selectedIndex=0; return}
+    run(async()=>{ must(await db.from("accounts").insert({budget_id:S.budget.id,name,type:bank?"banka":"kredi_karti"})); say(bank?"Hesap eklendi. Artık seçebilirsin.":"Kart eklendi. Limit ve son ödeme gününü Profil sayfasından girebilirsin."); await load(); }); }; });
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{page=b.dataset.go; render(); scrollTo(0,0)});
   document.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>{const [y,m]=day(new Date()).split("-").map(Number); reportMonth=new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,7); page="gecmis"; render(); scrollTo(0,0)});
   if($("#rm")) $("#rm").onchange=e=>{reportMonth=e.target.value; render()};
