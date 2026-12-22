@@ -88,7 +88,10 @@ nav button{font-size:10px;letter-spacing:-.1px;white-space:nowrap;min-width:0;pa
 /* ---- v23: yeni gündüz teması (varsayılan) ---- */
 :root:not([data-theme=dark]){--bg:#e6e1d3;--card:#f8f5ee;--tx:#22302a;--mut:#667268;--line:#d8d2c0;--pri:#2b6c58;--gel:#2a7a54;--gid:#c0553a;--bir:#a8730f}
 :root:not([data-theme=dark]) body{background:radial-gradient(75% 40% at 100% 0%,rgba(43,108,88,.22) 0,transparent 70%),radial-gradient(60% 35% at 0% 48%,rgba(205,160,80,.20) 0,transparent 70%),radial-gradient(75% 40% at 100% 100%,rgba(43,108,88,.17) 0,transparent 70%),#e6e1d3;background-attachment:fixed}
-:root:not([data-theme=dark]) .card{background:#f9f6ef;border:1px solid rgba(34,48,42,.07);border-radius:24px;box-shadow:inset 0 1px 0 #fff,0 10px 28px rgba(70,60,30,.10)}
+:root:not([data-theme=dark]) .card:not(.sum):not(.gel):not(.gid):not(.bir){background:#f9f6ef;border:1px solid rgba(34,48,42,.07);border-radius:24px;box-shadow:inset 0 1px 0 #fff,0 10px 28px rgba(70,60,30,.10)}
+:root:not([data-theme=dark]) .sum{border:0;border-radius:24px;box-shadow:0 12px 28px rgba(42,122,84,.25)}
+:root:not([data-theme=dark]) .sum.gid{box-shadow:0 12px 28px rgba(189,85,53,.25)}
+:root:not([data-theme=dark]) .sum.bir{background:linear-gradient(135deg,#9a6a0f,#c9962f)}
 :root:not([data-theme=dark]) .hero{background:linear-gradient(140deg,#14493a,#256f58 55%,#3a9477)!important;box-shadow:0 16px 34px rgba(20,73,58,.30);border-radius:28px}
 :root:not([data-theme=dark]) nav{background:rgba(249,246,239,.86);border-color:rgba(34,48,42,.10);box-shadow:0 12px 30px rgba(50,45,25,.20)}
 :root:not([data-theme=dark]) .tool{background:#f9f6ef;border-color:rgba(34,48,42,.10)}
