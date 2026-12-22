@@ -1,7 +1,8 @@
 // ---------- Hesap hareketleri sayfası ----------
 let accView=null;
-const accSort=l=>[...l].sort((a,b)=>{const r=t=>t==="nakit"?0:t==="kredi_karti"?2:1; return r(a.type)-r(b.type)||a.name.localeCompare(b.name,"tr")});
-const accIcon=a=>a.type==="nakit"?"💵":a.type==="kredi_karti"?"💳":"🏦";
+const isCash=a=>a.type==="nakit"||(a.name||"").trim().toLocaleLowerCase("tr")==="nakit";
+const accSort=l=>[...l].sort((a,b)=>{const r=x=>isCash(x)?0:x.type==="kredi_karti"?2:1; return r(a)-r(b)||a.name.localeCompare(b.name,"tr")});
+const accIcon=a=>isCash(a)?"💵":a.type==="kredi_karti"?"💳":"🏦";
 function accEvents(id){
   const ev=[], an=x=>x?esc(accName(x)||"hesap"):"";
   S.tx.filter(t=>!t.voided_at&&(t.account_id===id||t.to_account_id===id)).forEach(t=>{

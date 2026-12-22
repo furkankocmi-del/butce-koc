@@ -68,7 +68,7 @@ const holderOf=a=>(a.holder||`${S.profile?.first_name||""} ${S.profile?.last_nam
 function plastic(a,kind,body){ const c=BANKS[bankKey(a)];
   return `<div class="plastic" data-acc="${a.id}" style="background:linear-gradient(135deg,${c[0]},${c[1]})"><div class="pt"><b>${esc(a.name)}</b><span>${kind}</span></div><div class="chip"></div>${body}<div class="ph">${esc(holderOf(a))}</div></div>`; }
 function cards(){
-  const list=accSort(S.acc).filter(a=>a.type!=="nakit"&&a.name.trim().toLocaleLowerCase("tr")!=="nakit"); if(!list.length) return "";
+  const list=accSort(S.acc).filter(a=>!isCash(a)); if(!list.length) return "";
   const ym=day(new Date()).slice(0,7);
   const slides=list.map(a=>{
     if(a.type!=="kredi_karti"){ const mo=accEvents(a.id).filter(e=>day(e.d).slice(0,7)===ym), gin=mo.filter(e=>e.eff>0).reduce((s,e)=>s+e.eff,0), gout=mo.filter(e=>e.eff<0).reduce((s,e)=>s-e.eff,0);
