@@ -1,3 +1,4 @@
+const catsByUse=(kind,keep)=>{const n={}; S.tx.forEach(t=>{if(t.type===kind&&!t.voided_at&&t.category_id) n[t.category_id]=(n[t.category_id]||0)+1}); return S.cats.filter(c=>c.kind===kind&&(!c.archived||c.id===keep)).map((c,i)=>[c,i]).sort((a,b)=>(n[b[0].id]||0)-(n[a[0].id]||0)||a[1]-b[1]).map(([c])=>[c.id,fullCat(c)])};
 function txList(list){ list=list.filter(t=>!t.voided_at); return list.length ? `<div class="card">`+list.map(t=>{
   const label = t.asset_code ? `${nq(t.quantity)} ${ASSET[t.asset_code][1]} ${ASSET[t.asset_code][0]}` : catName(t.category_id)||TYPES[t.type];
   const cls = t.type==="gelir"?"gel":t.type==="gider"?"gid":t.asset_code?"bir":"";
@@ -17,7 +18,7 @@ function txForm(type, old){
   const html = `<form class="card" id="${fid}">
   ${asset?`<label>Yatırım türü</label><select name="asset_code">${Object.entries(ASSETS).map(([g,o])=>`<optgroup label="${g}">${opts(Object.entries(o).map(([k,v])=>[k,v[0]]))}</optgroup>`).join("")}</select>
    <label>Miktar</label><input name="quantity" inputmode="decimal" required>`:""}
-  ${type==="gelir"||type==="gider"?`<label>Kategori</label><select name="category_id" required>${opts(S.cats.filter(c=>c.kind===kind&&(!c.archived||c.id===old?.category_id)).map(c=>[c.id,fullCat(c)]))}</select>
+  ${type==="gelir"||type==="gider"?`<label>Kategori</label><select name="category_id" required>${opts(catsByUse(kind,old?.category_id))}</select>
    <label>Para birimi</label><select name="currency">${opts([["TRY","TL ₺"],["USD","Dolar $"],["EUR","Euro €"],["GBP","Sterlin £"]])}</select>`:""}
   <label>${asset?(type==="birikim_al"?"Ödenen TL":"Alınan TL"):"Tutar"}</label><input name="amount" inputmode="decimal" required>
   ${type==="gelir"||type==="gider"?`<label>Döviz seçtiyseniz kur (1 birim = kaç TL)</label><input name="rate" inputmode="decimal">`:""}
