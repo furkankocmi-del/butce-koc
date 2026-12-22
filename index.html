@@ -74,6 +74,14 @@ body:before{content:"";position:fixed;left:0;right:0;bottom:0;height:34vh;z-inde
 .help{padding-top:8px;font-size:15px}.help ul,.help ol{padding-left:20px;margin:6px 0}.help li{margin:6px 0}details.card>summary{cursor:pointer}
 #tools{position:fixed;top:10px;right:12px;z-index:6;display:flex;gap:8px}.tool{width:42px;height:42px;padding:0;border-radius:50%;background:var(--card);color:var(--tx);border:1px solid var(--line);box-shadow:0 2px 8px #0002;font-size:19px}
 #fab{position:fixed;right:16px;bottom:78px;z-index:6;width:56px;height:56px;padding:0;border-radius:50%;font-size:30px;box-shadow:0 4px 14px #0004}main h1{padding-right:100px}
+nav{left:10px;right:10px;bottom:10px;border:1px solid var(--line);border-radius:26px;padding:6px;gap:2px;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 28px rgba(40,60,45,.18)}
+nav button{flex:1;border-radius:20px;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;letter-spacing:.2px;transition:background .2s,color .2s}
+nav button svg{transition:transform .2s}nav button.on{background:color-mix(in srgb,var(--pri) 16%,transparent);color:var(--pri)}nav button.on svg{transform:translateY(-1px) scale(1.08)}
+main{padding-bottom:110px!important}#fab{bottom:96px}
+.card{border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:22px;box-shadow:0 6px 22px rgba(60,80,60,.07)}
+.hero{border-radius:26px;background:linear-gradient(135deg,#2f6b48,#5f9a74 60%,#88b99a);box-shadow:0 12px 30px rgba(47,107,72,.28)}
+button{border-radius:14px}h1{letter-spacing:-.4px}h2{letter-spacing:-.2px}
+:root:not([data-theme=dark]) body{background:radial-gradient(60% 40% at 0% 0%,#c9e8d3 0,transparent 70%),radial-gradient(50% 40% at 100% 20%,#f9e6bf 0,transparent 70%),radial-gradient(60% 45% at 0% 100%,#d4ecdf 0,transparent 70%),radial-gradient(50% 40% at 100% 100%,#e9f2d6 0,transparent 70%),#fbf8ef;background-attachment:fixed}
 </style>
 </head>
 <body>
@@ -217,11 +225,11 @@ const opts = (list, sel) => list.map(([v,l])=>`<option value="${esc(v)}" ${v===s
 const accOpts = (card=true) => opts(S.acc.filter(a=>card||a.type!=="kredi_karti").map(a=>[a.id,`${a.name} (${tl(a.balance)})`]));
 const catName = id => S.cats.find(c=>c.id===id)?.name || "";
 const stat = (t,v,c="") => `<div class="card ${c}"><div class="mut">${t}</div><div class="big ${c}">${v}</div></div>`;
-function txList(list){ return list.length ? `<div class="card">`+list.map(t=>{
+function txList(list){ list=list.filter(t=>!t.voided_at); return list.length ? `<div class="card">`+list.map(t=>{
   const label = t.asset_code ? `${nq(t.quantity)} ${ASSET[t.asset_code][1]} ${ASSET[t.asset_code][0]}` : catName(t.category_id)||TYPES[t.type];
   const cls = t.type==="gelir"?"gel":t.type==="gider"?"gid":t.asset_code?"bir":"";
-  return `<div class="row" style="${t.voided_at?"opacity:.45;text-decoration:line-through":""}"><div><b>${icon(t)} ${esc(label)}</b><div class="mut">${TYPES[t.type]} · ${new Date(t.occurred_at).toLocaleString("tr-TR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})} ${esc(t.description)}</div></div>
-  <div style="text-align:right"><div class="${cls}">${tl(t.amount_try)}</div>${t.document_path?`<button class="alt" data-doc="${esc(t.document_path)}">Fiş</button> `:""}${t.voided_at?"":`<button class="alt" data-edit="${t.id}">Düzenle</button> <button class="alt" data-void="${t.id}">İptal</button>`}</div></div>`}).join("")+`</div>` : `<div class="card mut">Henüz kayıt yok.</div>`; }
+  return `<div class="row"><div><b>${icon(t)} ${esc(label)}</b><div class="mut">${TYPES[t.type]} · ${new Date(t.occurred_at).toLocaleString("tr-TR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})} ${esc(t.description)}</div></div>
+  <div style="text-align:right"><div class="${t.asset_code?"mut":cls}">${t.asset_code?"Ödenen ":""}${tl(t.amount_try)}</div>${t.document_path?`<button class="alt" data-doc="${esc(t.document_path)}">Fiş</button> `:""}${t.voided_at?"":`<button class="alt" data-edit="${t.id}">Düzenle</button> <button class="alt" data-void="${t.id}">İptal</button>`}</div></div>`}).join("")+`</div>` : `<div class="card mut">Henüz kayıt yok.</div>`; }
 
 async function upload(file, key){
   if(file.size>5*1024*1024) throw new Error("Dosya en fazla 5 MB olabilir.");
@@ -283,9 +291,9 @@ const COLORS=["#e2704f","#f2a65a","#e8c547","#5fae72","#4f9da6","#a57bb5"];
 function pie(title, items){ // items: [ad, tutar, ayrıntı]
   let e=items.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]); if(!e.length) return "";
   if(e.length>6) e=[...e.slice(0,5),["Diğerleri",e.slice(5).reduce((s,x)=>s+x[1],0),e.slice(5).map(x=>`<div class="mut">${esc(x[0])}: ${tl(x[1])}</div>`).join("")]];
-  const sum=e.reduce((s,x)=>s+x[1],0); let a=0;
+  const sum=e.reduce((s,x)=>s+x[1],0); let a=0; const x3=e.map(x=>x[3]);
   const ends=[], parts=e.map(([,v],i)=>{const st=a; a+=v/sum*100; ends.push(a); return `${COLORS[i]} ${st}% ${a}%`}).join(",");
-  return `<h2>${title}</h2><div class="card"><div class="donut" data-ends="${ends.join(",")}" style="background:conic-gradient(${parts})"><b>${tl(sum)}</b></div>${e.map(([n,v,d],i)=>`<details class="slice"><summary><i class="dot" style="background:${COLORS[i]}"></i>${esc(n)} · %${Math.round(v/sum*100)} · ${tl(v)}</summary>${d}</details>`).join("")}</div>`;
+  return `<h2>${title}</h2><div class="card"><div class="donut" data-ends="${ends.join(",")}" style="background:conic-gradient(${parts})"><b>${tl(sum)}</b></div>${e.map(([n,v,d],i)=>`<details class="slice"><summary><i class="dot" style="background:${COLORS[i]}"></i>${esc(n)} · ${x3[i]||tl(v)} · %${Math.round(v/sum*100)}</summary>${d}</details>`).join("")}</div>`;
 }
 function monthExpenses(){
   const [from,to]=range("ay"), o={};
@@ -302,7 +310,7 @@ function summary(){
 }
 function assetPie(){
   return pie("Birikim dağılımı", Object.entries(holdings(S.tx)).map(([k,x])=>{const p=S.prices.find(z=>z.asset_code===k)?.price_try;
-    return [ASSET[k][0], p?p*x.qty:x.cost, `<div class="mut">${nq(x.qty)} ${ASSET[k][1]} · ${p?"güncel değer":"alış maliyeti"}</div>`]}));
+    return [ASSET[k][0], p?p*x.qty:x.cost, `<div class="mut">Alış maliyeti: ${tl(x.cost)}${p?` · Güncel değer: ${tl(p*x.qty)}`:""}</div>`, `${nq(x.qty)} ${ASSET[k][1]}`]}));
 }
 function balanceLine(months){ // ay sonu nakit + banka
   const ids=new Set(S.acc.filter(a=>a.type!=="kredi_karti").map(a=>a.id)), now=S.acc.filter(a=>ids.has(a.id)).reduce((s,a)=>s+ +a.balance,0);
@@ -723,7 +731,8 @@ function render(){
   $("#eye").onclick=()=>{hidden=!hidden; try{localStorage.setItem("gizli",hidden?"1":"0")}catch{} render()};
   $("#fab").hidden=!["ana","gecmis"].includes(page);
   $("#fab").onclick=()=>{page="gider"; render(); document.querySelector("details.add")?.setAttribute("open",""); scrollTo(0,0)};
-  $("#nav").innerHTML=[["ana","🏠","Ana Sayfa"],["gelir","💰","Gelir"],["gider","🧾","Gider"],["birikim","🪙","Birikim"],["gecmis","📊","Rapor"],["hedef","🎯","Hedef"],["profil","👤","Profil"]].map(([k,i,l])=>`<button class="${k===page?"on":""}" data-page="${k}"><span>${i}</span>${l}</button>`).join("");
+  const NAVI={"ana": "<path d=\"M3 11l9-8 9 8\"/><path d=\"M5 10v10h14V10\"/><path d=\"M10 20v-6h4v6\"/>", "gelir": "<path d=\"M12 3v12\"/><path d=\"M7 10l5 5 5-5\"/><path d=\"M4 20h16\"/>", "gider": "<path d=\"M12 17V5\"/><path d=\"M7 10l5-5 5 5\"/><path d=\"M4 20h16\"/>", "birikim": "<ellipse cx=\"12\" cy=\"6\" rx=\"7\" ry=\"3\"/><path d=\"M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6\"/><path d=\"M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6\"/>", "gecmis": "<path d=\"M5 20V10\"/><path d=\"M12 20V4\"/><path d=\"M19 20v-7\"/>", "hedef": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>", "profil": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4 4-6 8-6s8 2 8 6\"/>"};
+  $("#nav").innerHTML=[["ana","Ana"],["gelir","Gelir"],["gider","Gider"],["birikim","Birikim"],["gecmis","Rapor"],["hedef","Hedef"],["profil","Profil"]].map(([k,l])=>`<button class="${k===page?"on":""}" data-page="${k}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${NAVI[k]}</svg>${l}</button>`).join("");
   document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{page=b.dataset.page; render(); scrollTo(0,0)});
 }
 function setTheme(t){ document.documentElement.dataset.theme=t; try{localStorage.setItem("tema",t)}catch{} }
