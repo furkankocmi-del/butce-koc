@@ -110,7 +110,7 @@ function cardList(){
       <label>Son ödeme günü (1-31, boş bırakılabilir)</label><input name="due" type="number" min="1" max="31" value="${c.due_day||""}">
       <p><button>Kaydet</button></p><button type="button" class="alt" id="cecancel">Vazgeç</button></form>`;
     return `<div class="card"><div class="row" style="border:0;margin:0;padding:0"><div><b>💳 ${esc(a.name)}</b><div class="mut">${c.card_limit?"Limit "+tl(c.card_limit):"Limit girilmemiş"} · ${c.due_day?"Son ödeme: ayın "+c.due_day+". günü":"Ödeme günü girilmemiş"}<br>Borç: ${tl(Math.max(0,-a.balance))}</div></div>
-      <div><button class="alt" data-cedit="${a.id}">Düzenle</button> <button class="alt" data-cbank="${a.id}">Banka kartı yap</button> <button class="alt" data-cdel="${a.id}">Sil</button></div></div></div>`}).join("");
+      <div><button class="alt" data-cedit="${a.id}">Düzenle</button> <button class="alt" data-aholder="${a.id}">Kart sahibi</button> <button class="alt" data-cbank="${a.id}">Banka kartı yap</button> <button class="alt" data-cdel="${a.id}">Sil</button></div></div></div>`}).join("");
 }
 async function removeCard(id){
   const a=S.acc.find(x=>x.id===id), used=S.tx.some(t=>t.account_id===id||t.to_account_id===id)||(S.recurring||[]).some(x=>x.account_id===id), debt=Math.abs(a.balance)>0.005?(a.type==="kredi_karti"?`\n\nDikkat: kartta ${tl(-a.balance)} borç görünüyor.`:`\n\nDikkat: hesapta ${tl(a.balance)} bakiye görünüyor, kaldırırsan toplam bakiyenden düşer.`):"";
@@ -125,5 +125,5 @@ function accountsCard(){ const l=accSort(S.acc); if(!l.length) return "";
   return `<h2>Hesaplarım</h2><div class="card">${l.map(a=>{const cc=a.type==="kredi_karti", v=cc?Math.max(0,-a.balance):+a.balance;
     return `<div class="row arow" data-acc="${a.id}"><span>${accIcon(a)} ${esc(a.name)}</span><span><b class="${cc?(v>0?"gid":""):(+a.balance<0?"gid":"")}">${cc?"Borç ":""}${tl(v)}</b> <span class="mut">›</span></span></div>`}).join("")}</div>`; }
 function accountList(){ const l=S.acc.filter(a=>a.type!=="kredi_karti");
-  return l.map(a=>`<div class="card"><div class="row" style="border:0;margin:0;padding:0"><div><b>${a.type==="nakit"?"💵":"🏦"} ${esc(a.name)}</b><div class="mut">Bakiye: ${tl(a.balance)}</div></div><div><button class="alt" data-aren="${a.id}">Adı değiştir</button> <button class="alt" data-adel="${a.id}">Kaldır</button></div></div></div>`).join("")
+  return l.map(a=>`<div class="card"><div class="row" style="border:0;margin:0;padding:0"><div><b>${a.type==="nakit"?"💵":"🏦"} ${esc(a.name)}</b><div class="mut">Bakiye: ${tl(a.balance)}</div></div><div><button class="alt" data-aren="${a.id}">Adı değiştir</button> ${a.type==="nakit"?"":`<button class="alt" data-aholder="${a.id}">Kart sahibi</button>`} <button class="alt" data-adel="${a.id}">Kaldır</button></div></div></div>`).join("")
   +`<form id="na" class="card"><label>Yeni hesap / banka kartı</label><input name="name" placeholder="Ör. Ziraat banka kartı" required><label>Türü</label><select name="type"><option value="banka">Banka hesabı / banka kartı</option><option value="nakit">Nakit</option></select><p><button class="alt">Hesap ekle</button></p></form>`; }
