@@ -1,7 +1,7 @@
 function txList(list){ list=list.filter(t=>!t.voided_at); return list.length ? `<div class="card">`+list.map(t=>{
   const label = t.asset_code ? `${nq(t.quantity)} ${ASSET[t.asset_code][1]} ${ASSET[t.asset_code][0]}` : catName(t.category_id)||TYPES[t.type];
   const cls = t.type==="gelir"?"gel":t.type==="gider"?"gid":t.asset_code?"bir":"";
-  return `<div class="row"><div><b>${icon(t)} ${esc(label)}</b><div class="mut">${TYPES[t.type]} · ${new Date(t.occurred_at).toLocaleString("tr-TR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})} ${esc(t.description)}</div></div>
+  return `<div class="row"><div><b>${icon(t)} ${esc(label)}</b><div class="mut">${TYPES[t.type]} · ${new Date(t.occurred_at).toLocaleString("tr-TR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})} ${esc(t.description)}</div><div class="mut">${t.type==="transfer"?`🏦 ${esc(accName(t.account_id)||"hesap")} → ${esc(accName(t.to_account_id)||"hesap")}`:t.account_id?`🏦 ${esc(accName(t.account_id))}`:""}</div></div>
   <div style="text-align:right"><div class="${t.asset_code?"mut":cls}">${t.asset_code?"Ödenen ":""}${tl(t.amount_try)}</div>${t.document_path?`<button class="alt" data-doc="${esc(t.document_path)}">Fiş</button> `:""}${t.voided_at?"":`<button class="alt" data-edit="${t.id}">Düzenle</button> <button class="alt" data-void="${t.id}">İptal</button>`}</div></div>`}).join("")+`</div>` : `<div class="card mut">Henüz kayıt yok.</div>`; }
 
 async function upload(file, key){
