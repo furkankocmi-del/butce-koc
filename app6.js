@@ -56,7 +56,7 @@ Object.assign(PAGES,{
   const t=txForm("transfer");
   return {html:`<h1>Bütçe Yönetim KOÇ'u</h1><div class="mut" style="margin:-10px 0 12px">${esc(S.budget.name)}</div>
   <div class="card hero"><div class="mut">Kullanılabilir bakiye</div><div class="big">${tl(avail)}</div><div class="mut">Kredi kartı borcu: ${tl(debt)}</div></div>
-  ${reminders()}${debtCard()}${dueList()}${swipe()}<h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
+  ${reminders()}${savingsCard(true)}${debtCard()}${dueList()}${swipe()}<h2>Bu ay</h2><div class="grid">${stat("Gelir",tl(m.gelir)+diff(m.gelir,p.gelir),"gel")}${stat("Gider",tl(m.gider)+diff(m.gider,p.gider),"gid")}${stat("Birikim",tl(m.birikim)+diff(m.birikim,p.birikim),"bir")}</div>
   ${S.goals?.length?`<h2>Hedeflerim</h2>${S.goals.slice(0,3).map(g=>goalCard(g,false)).join("")}`:""}
   <h2>Toplam</h2><div class="grid">${stat("Gelir",tl(all.gelir),"gel")}${stat("Gider",tl(all.gider),"gid")}${stat("Birikim (maliyet)",tl(saved),"bir")}</div>
   <div class="dash">${sec(weekdayChart())}${cards()}${sec(donut())}${sec(heatmap())}${sec(daily())}${sec(compare())}
@@ -73,11 +73,11 @@ Object.assign(PAGES,{
   const rows=Object.entries(h).filter(([,x])=>x.qty>0||x.realized).map(([k,x])=>{
     const price=S.prices.find(p=>p.asset_code===k)?.price_try, val=price?price*x.qty:null;
     return `<div class="card"><div class="row"><b>${ASSET[k][0]}</b><span class="big bir">${nq(x.qty)} ${ASSET[k][1]}</span></div>
-    <div class="mut">Alış maliyeti: ${tl(x.cost)}${val!=null?`<br>Güncel değer: ${tl(val)} · Kâr/zarar: <span class="${val>=x.cost?"gel":"gid"}">${tl(val-x.cost)}</span>`:""}${x.realized?`<br>Satışlardan kâr/zarar: ${tl(x.realized)}`:""}</div>
+    <div class="mut">Alış maliyeti: ${tl(x.cost)}${val!=null?`<br>Birim fiyat: ${tl(price)}<br>Güncel değer: ${tl(val)} · Kâr/zarar: <span class="${val>=x.cost?"gel":"gid"}">${tl(val-x.cost)}${x.cost>0?` (%${num(Math.round((val-x.cost)/x.cost*1000)/10)})`:""}</span>`:""}${x.realized?`<br>Satışlardan kâr/zarar: ${tl(x.realized)}`:""}</div>
     <form class="row" data-price="${k}"><input name="price" inputmode="decimal" placeholder="Güncel birim fiyat (TL)" required><button>Güncelle</button></form></div>`}).join("");
-  return {html:`<h1>Birikimler</h1>${assetPie()}${rows||'<div class="card mut">Henüz birikim yok.</div>'}
+  return {html:`<h1>Birikimler</h1>${savingsCard(false)}<div class="card"><div class="row"><div><b>Güncel kurlar</b><div class="mut">Son güncelleme: ${lastRateTime()}. Altın değerleri ons fiyatından hesaplanan tahmini değerdir, kuyumcu fiyatı biraz farklı olabilir.</div></div><button id="kur">Kurları güncelle</button></div></div>${assetPie()}${rows||'<div class="card mut">Henüz birikim yok.</div>'}
    <details><summary>Birikim al</summary>${a.html}</details><details><summary>Sat / bozdur</summary>${s.html}</details>`,
-   bind(){ a.bind(); s.bind(); document.querySelectorAll("[data-price]").forEach(f=>f.onsubmit=e=>{e.preventDefault(); run(async()=>{
+   bind(){ a.bind(); s.bind(); $("#kur").onclick=e=>{const b=e.target; b.disabled=true; run(async()=>{const n=await updateRates(); await load(); say(n?"Kurlar güncellendi":"Fiyatlar zaten güncel")}).finally(()=>b.disabled=false)}; document.querySelectorAll("[data-price]").forEach(f=>f.onsubmit=e=>{e.preventDefault(); run(async()=>{
      must(await db.from("asset_prices").insert({budget_id:S.budget.id,asset_code:f.dataset.price,price_try:parseNum(f.price.value)})); await load(); })}); }};
  },
  gecmis(){

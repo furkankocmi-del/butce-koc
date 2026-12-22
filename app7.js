@@ -61,5 +61,5 @@ else {
     if(event==="PASSWORD_RECOVERY") recovering=true;
     if(recovering&&user){uid=user.id; return recoveryScreen()}
     if(!user){uid=null;S={};page="ana";return authScreen()}
-    if(user.id!==uid){uid=user.id; run(load)} },0));
+    if(user.id!==uid){uid=user.id; run(async()=>{await load(); autoRates()})} },0));
 }
