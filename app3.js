@@ -63,12 +63,16 @@ function nextDue(d){
   return {date:new Date(x).toLocaleDateString("tr-TR",{timeZone:"UTC",day:"numeric",month:"long"}), left:Math.round((x-Date.UTC(y,m-1,t))/864e5)};
 }
 function cards(){
-  const list=S.acc.filter(a=>a.type==="kredi_karti"); if(!list.length) return "";
-  const slides=list.map(a=>{const info=S.cards?.find(c=>c.id===a.id)||{}, debt=Math.max(0,-a.balance), due=info.due_day&&nextDue(info.due_day), pct=info.card_limit?Math.min(100,Math.round(debt/info.card_limit*100)):null;
-    return `<div class="card"><b>💳 ${esc(a.name)}</b><div class="row"><span>Güncel borç</span><b class="big gid">${tl(debt)}</b></div>
+  const list=accSort(S.acc).filter(a=>a.type!=="nakit"); if(!list.length) return "";
+  const ym=day(new Date()).slice(0,7);
+  const slides=list.map(a=>{
+    if(a.type!=="kredi_karti"){ const mo=accEvents(a.id).filter(e=>day(e.d).slice(0,7)===ym), gin=mo.filter(e=>e.eff>0).reduce((s,e)=>s+e.eff,0), gout=mo.filter(e=>e.eff<0).reduce((s,e)=>s-e.eff,0);
+      return `<div class="card" data-acc="${a.id}"><b>🏦 ${esc(a.name)}</b><div class="row"><span>Bakiye</span><b class="big ${+a.balance<0?"gid":""}">${tl(a.balance)}</b></div><div class="mut">Bu ay giren ${tl(gin)} · çıkan ${tl(gout)}</div><div class="mut">Hareketleri görmek için dokun ›</div></div>`; }
+    const info=S.cards?.find(c=>c.id===a.id)||{}, debt=Math.max(0,-a.balance), due=info.due_day&&nextDue(info.due_day), pct=info.card_limit?Math.min(100,Math.round(debt/info.card_limit*100)):null;
+    return `<div class="card" data-acc="${a.id}"><b>💳 ${esc(a.name)}</b><div class="row"><span>Güncel borç</span><b class="big gid">${tl(debt)}</b></div>
     ${pct!=null?`<div class="track"><i style="width:${pct}%;background:var(--gid)"></i></div><div class="mut">Limitin %${pct} kadarı dolu · Kalan ${tl(info.card_limit-debt)}</div>`:""}
-    ${due?`<div class="mut">Son ödeme: <b>${due.date}</b> · ${due.left===0?"bugün":due.left+" gün kaldı"}${debt&&due.left<=5?" ⚠️":""}</div>`:`<div class="mut">Limit ve ödeme günü için Profil sayfasına bak.</div>`}</div>`}).join("");
-  return sec(`<h2>Kredi kartlarım</h2><div class="swipe">${slides}</div>${list.length>1?`<div class="mut" style="text-align:center">← Diğer kartlar için kaydır →</div>`:""}`);
+    ${due?`<div class="mut">Son ödeme: <b>${due.date}</b> · ${due.left===0?"bugün":due.left+" gün kaldı"}${debt&&due.left<=5?" ⚠️":""}</div>`:`<div class="mut">Limit ve ödeme günü için Profil sayfasına bak.</div>`}<div class="mut">Hareketleri görmek için dokun ›</div></div>`}).join("");
+  return sec(`<h2>Hesaplar ve kartlar</h2><div class="swipe">${slides}</div>${list.length>1?`<div class="mut" style="text-align:center">← Diğerleri için kaydır →</div>`:""}`);
 }
 function searchBind(){
   const box=$("#q"); if(!box) return;

@@ -121,8 +121,9 @@ async function removeCard(id){
 }
 
 
-function accountsCard(){ const l=S.acc.filter(a=>a.type!=="kredi_karti"); if(!l.length) return "";
-  return `<h2>Hesaplarım</h2><div class="card">${l.map(a=>`<div class="row"><span>${a.type==="nakit"?"💵":"🏦"} ${esc(a.name)}</span><b class="${+a.balance<0?"gid":""}">${tl(a.balance)}</b></div>`).join("")}</div>`; }
+function accountsCard(){ const l=accSort(S.acc); if(!l.length) return "";
+  return `<h2>Hesaplarım</h2><div class="card">${l.map(a=>{const cc=a.type==="kredi_karti", v=cc?Math.max(0,-a.balance):+a.balance;
+    return `<div class="row arow" data-acc="${a.id}"><span>${accIcon(a)} ${esc(a.name)}</span><span><b class="${cc?(v>0?"gid":""):(+a.balance<0?"gid":"")}">${cc?"Borç ":""}${tl(v)}</b> <span class="mut">›</span></span></div>`}).join("")}</div>`; }
 function accountList(){ const l=S.acc.filter(a=>a.type!=="kredi_karti");
   return l.map(a=>`<div class="card"><div class="row" style="border:0;margin:0;padding:0"><div><b>${a.type==="nakit"?"💵":"🏦"} ${esc(a.name)}</b><div class="mut">Bakiye: ${tl(a.balance)}</div></div><div><button class="alt" data-aren="${a.id}">Adı değiştir</button> <button class="alt" data-adel="${a.id}">Kaldır</button></div></div></div>`).join("")
   +`<form id="na" class="card"><label>Yeni hesap / banka kartı</label><input name="name" placeholder="Ör. Ziraat banka kartı" required><label>Türü</label><select name="type"><option value="banka">Banka hesabı / banka kartı</option><option value="nakit">Nakit</option></select><p><button class="alt">Hesap ekle</button></p></form>`; }

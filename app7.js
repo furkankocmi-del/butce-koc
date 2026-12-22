@@ -32,6 +32,7 @@ function render(){
     const name=prompt(bank?"Hesabın veya banka kartının adı (ör. Ziraat banka kartı, Garanti vadesiz)":"Kartın adı (ör. Ziraat Kredi Kartı, Garanti Bonus)")?.trim(); if(!name){sel.selectedIndex=0; return}
     run(async()=>{ must(await db.from("accounts").insert({budget_id:S.budget.id,name,type:bank?"banka":"kredi_karti"})); say(bank?"Hesap eklendi. Artık seçebilirsin.":"Kart eklendi. Limit ve son ödeme gününü Profil sayfasından girebilirsin."); await load(); }); }; });
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{page=b.dataset.go; render(); scrollTo(0,0)});
+  document.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>{accView=b.dataset.acc; page="hesap"; render(); scrollTo(0,0)});
   document.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>{const [y,m]=day(new Date()).split("-").map(Number); reportMonth=new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,7); page="gecmis"; render(); scrollTo(0,0)});
   if($("#rm")) $("#rm").onchange=e=>{reportMonth=e.target.value; render()};
   document.querySelectorAll(".hc").forEach(c=>c.onclick=()=>{document.querySelectorAll(".hc").forEach(x=>x.classList.toggle("sel",x===c)); $("#hdet").textContent=c.dataset.h});
@@ -46,7 +47,7 @@ function render(){
   $("#fab").hidden=!["ana","gecmis"].includes(page);
   $("#fab").onclick=()=>{page="gider"; render(); document.querySelector("details.add")?.setAttribute("open",""); scrollTo(0,0)};
   const NAVI={"ana": "<path d=\"M3 11l9-8 9 8\"/><path d=\"M5 10v10h14V10\"/><path d=\"M10 20v-6h4v6\"/>", "gelir": "<path d=\"M12 3v12\"/><path d=\"M7 10l5 5 5-5\"/><path d=\"M4 20h16\"/>", "gider": "<path d=\"M12 17V5\"/><path d=\"M7 10l5-5 5 5\"/><path d=\"M4 20h16\"/>", "birikim": "<ellipse cx=\"12\" cy=\"6\" rx=\"7\" ry=\"3\"/><path d=\"M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6\"/><path d=\"M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6\"/>", "gecmis": "<path d=\"M5 20V10\"/><path d=\"M12 20V4\"/><path d=\"M19 20v-7\"/>", "hedef": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>", "profil": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4 4-6 8-6s8 2 8 6\"/>"};
-  $("#nav").innerHTML=[["ana","Ana Sayfa"],["gelir","Gelir"],["gider","Gider"],["birikim","Birikim"],["gecmis","Rapor"],["hedef","Hedef"],["profil","Profil"]].map(([k,l])=>`<button class="${k===page?"on":""}" data-page="${k}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${NAVI[k]}</svg>${l}</button>`).join("");
+  $("#nav").innerHTML=[["ana","Ana Sayfa"],["gelir","Gelir"],["gider","Gider"],["birikim","Birikim"],["gecmis","Rapor"],["hedef","Hedef"],["profil","Profil"]].map(([k,l])=>`<button class="${k===page||(page==="hesap"&&k==="ana")?"on":""}" data-page="${k}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${NAVI[k]}</svg>${l}</button>`).join("");
   document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{page=b.dataset.page; render(); scrollTo(0,0)});
 }
 function setTheme(t){ document.documentElement.dataset.theme=t; try{localStorage.setItem("tema3",t)}catch{} document.querySelector("meta[name=theme-color]")?.setAttribute("content",t==="dark"?"#0d1411":"#e6e1d3") }
