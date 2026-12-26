@@ -112,3 +112,8 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:1.3px;color:var(--mut)
 .plastic .pm{font-size:11px;opacity:.9;margin-top:2px}
 .plastic .ptrack{height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin-top:5px}.plastic .ptrack i{display:block;height:100%;border-radius:3px;background:#fff}
 .plastic .ph{margin-top:auto;font-size:13px;letter-spacing:2px;font-weight:600;text-transform:uppercase}
+
+#printarea{display:none}
+@media print{body.printing>*:not(#printarea){display:none!important}body.printing{background:#fff!important}body.printing #printarea{display:block;color:#000;font:12px Arial,sans-serif;padding:0}
+#printarea h1{font-size:20px;margin:0 0 4px}#printarea h2{font-size:14px;margin:16px 0 6px;color:#000;text-transform:none;letter-spacing:0}
+#printarea table{width:100%;border-collapse:collapse;margin-bottom:6px}#printarea th,#printarea td{border:1px solid #bbb;padding:4px 6px;text-align:left}#printarea th{background:#eee}#printarea tr{page-break-inside:avoid}}

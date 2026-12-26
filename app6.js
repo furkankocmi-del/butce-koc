@@ -94,6 +94,7 @@ Object.assign(PAGES,{
  profil(){
   return {html:`<h1>Profil / Ayarlar</h1>
   <form id="pf" class="card">${S.avatar?`<img src="${esc(S.avatar)}" alt="Profil fotoğrafı" style="width:88px;height:88px;border-radius:50%;object-fit:cover">`:""}<label>Profil fotoğrafı</label><input name="photo" type="file" accept="image/*"><label>Ad</label><input name="first_name" value="${esc(S.profile.first_name)}"><label>Soyad</label><input name="last_name" value="${esc(S.profile.last_name)}"><div class="mut">${esc(user.email)}</div><p><button>Kaydet</button></p></form>
+  ${yedekCard()}
   <h2>Bütçe</h2><div class="card"><select id="bsel">${opts(S.budgets.map(b=>[b.id,b.name]),S.budget.id)}</select>
    <label>Kullanım modu</label><select id="mode">${opts([["aile","Aile / Kişisel"],["sirket","Şirket / İşletme"]],S.budget.mode)}</select>
    <p><button class="alt" id="newb">Yeni bütçe oluştur</button></p></div>
@@ -130,6 +131,7 @@ Object.assign(PAGES,{
    document.querySelectorAll("[data-ren]").forEach(b=>b.onclick=()=>{const n=prompt("Yeni ad",catName(b.dataset.ren)); if(n?.trim()) run(()=>cat(b.dataset.ren,{name:n.trim()}))});
    document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(confirm("Kategori silinsin mi? Eski kayıtlar korunur.")) run(()=>cat(b.dataset.del,{archived:true}))});
    const pick=id=>{try{localStorage.setItem("butce",id)}catch{}};
+   yedekBind();
    $("#bsel").onchange=e=>{pick(e.target.value); run(load)};
    $("#mode").onchange=e=>run(async()=>{must(await db.from("budgets").update({mode:e.target.value}).eq("id",S.budget.id)); await load()});
    $("#newb").onclick=onboarding;
