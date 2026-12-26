@@ -83,7 +83,8 @@ async function load(){
   S.acc = S.acc.filter(a=>!S.cards.find(c=>c.id===a.id)?.archived);
   render();
 }
-const run = async fn => { try{ await fn() }catch(e){ say(e.message || "Bir hata oluştu") } };
+const trErr=m=>/rate limit|too many|security purposes/i.test(m||"")?"Çok fazla deneme yapıldı. Biraz bekleyip (yaklaşık 1 saat) tekrar dene.":/invalid login/i.test(m||"")?"E-posta ya da şifre hatalı.":/same password|different from the old/i.test(m||"")?"Yeni şifre eskisiyle aynı olamaz.":/expired|invalid.*(link|token)|otp/i.test(m||"")?"Bu bağlantının süresi dolmuş ya da daha önce kullanılmış. Giriş ekranından yeniden \"Şifremi unuttum\"a bas.":(m||"Bir hata oluştu");
+const run = async fn => { try{ await fn() }catch(e){ say(trErr(e.message)) } };
 const form = (id, fn) => { const f=$(id); f.onsubmit=e=>{ e.preventDefault(); const b=f.querySelector("button:not([type=button])"); b.disabled=true;
   run(()=>fn(Object.fromEntries(new FormData(f)))).finally(()=>b.disabled=false); }; };
 
@@ -124,7 +125,7 @@ function authScreen(){
   <p><button type="button" class="alt" id="up">Kayıt ol</button></p></details></form>`;
   form("#f", async v=>must(await db.auth.signInWithPassword({email:v.email,password:v.password})));
   $("#forgot").onclick=()=>run(async()=>{const email=$("#f").email.value.trim(); if(!email) return say("Önce e-posta adresini yaz.");
-    must(await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname})); say("Sıfırlama bağlantısı gönderildi. E-postanı ve spam klasörünü kontrol et.");});
+    must(await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname})); say("Bu adres kayıtlıysa şifre sıfırlama bağlantısı gönderildi. E-postanı ve spam (gereksiz) klasörünü kontrol et.");});
   $("#up").onclick=()=>run(async()=>{ const f=$("#f"); if(!f.reportValidity()) return; if(!$("#read").checked) return say("Kayıt için aydınlatma metnini okuduğunuzu işaretleyin."); const v=Object.fromEntries(new FormData(f));
     const d=must(await db.auth.signUp({email:v.email,password:v.password,options:{data:{first_name:v.first_name,last_name:v.last_name}}}));
     if(!d.session) say("E-postanıza gelen onay bağlantısına tıklayıp giriş yapın."); });

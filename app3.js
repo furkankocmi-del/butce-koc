@@ -91,8 +91,8 @@ function bindRows(){
 }
 function recoveryScreen(){
   $("#nav").hidden=true; $("#tools").hidden=true; $("#fab").hidden=true;
-  $("#app").innerHTML=`<h1>Yeni şifre belirle</h1><form id="f" class="card"><label>Yeni şifre (en az 8 karakter)</label><input name="password" type="password" minlength="8" required><p><button>Kaydet</button></p></form>`;
-  form("#f", async v=>{must(await db.auth.updateUser({password:v.password})); recovering=false; say("Şifren değişti"); await load()});
+  $("#app").innerHTML=`<h1>Yeni şifre belirle</h1><form id="f" class="card"><label>Yeni şifre (en az 8 karakter)</label><input name="password" type="password" minlength="8" required><label>Yeni şifre (tekrar)</label><input name="password2" type="password" minlength="8" required><p><button>Kaydet</button></p></form>`;
+  form("#f", async v=>{if(v.password!==v.password2) return say("İki şifre aynı değil."); must(await db.auth.updateUser({password:v.password})); recovering=false; try{history.replaceState(null,"",location.pathname)}catch{}; say("Şifren değişti"); await load()});
 }
 
 const CHEERS=["Tebrikler! Geleceğini güvenceye almaya bir adım daha yaklaştın.","Harika! Bugünkü bu adım, yarının rahatlığı.","Aferin sana! Kendine yatırım yaptın.","Süper! Hedeflerin artık biraz daha yakın.","Bravo! Küçük adımlar büyük birikimlere dönüşür."];
